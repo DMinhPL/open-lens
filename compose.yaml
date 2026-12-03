@@ -1,0 +1,12 @@
+services:
+  open-lens:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: open-lens:latest
+    container_name: open-lens
+    env_file:
+      - .env
+    ports:
+      - "9999:9999"
+    restart: unless-stopped

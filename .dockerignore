@@ -1,0 +1,22 @@
+# Dependencies and generated output are recreated in Docker build stages.
+node_modules
+.next
+out
+coverage
+
+# Never send local environment files or repository metadata to the Docker daemon.
+.env
+.env.*
+.git
+.gitignore
+.gitnexus
+.knowns
+.agents
+.claude
+.codex
+
+# Local tooling and editor artifacts.
+*.log
+*.tsbuildinfo
+.DS_Store
+debug.log
