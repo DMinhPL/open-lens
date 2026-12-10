@@ -1,0 +1,81 @@
+<!-- gitnexus:start -->
+# GitNexus — Code Intelligence
+
+This project is indexed by GitNexus as **open-lens** (1799 symbols, 4122 relationships, 152 execution flows).
+
+> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
+
+## Always Do
+
+- **MUST run impact before editing.** Use `impact({target: "symbolName", direction: "upstream"})` or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`; report callers, processes, and risk. Never substitute grep for graph analysis.
+- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
+- MUST warn on HIGH/CRITICAL `risk` pre-edit; never use `riskSharedAxes` to waive a HIGH/CRITICAL `risk` warning. Compare File/symbol: MCP File omits axes; Graph-RAG expands File.
+- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
+- **MUST use `query({search_query: "concept"})` for concepts/flows, `context({name: "symbolName"})` for a named symbol, or `impact` for blast radius, on read-only callers, dependencies, imports, or execution flow.** Graph first; text search only for empty/`UNKNOWN`/literals.
+- For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
+
+## Never Do
+
+- NEVER edit a function, class, or method before MCP/CLI impact analysis.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
+- NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
+- NEVER commit before MCP/CLI graph change analysis.
+
+## Resources
+
+| Resource | Use for |
+| --- | --- |
+| `gitnexus://repo/open-lens/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/open-lens/clusters` | All functional areas |
+| `gitnexus://repo/open-lens/processes` | All execution flows |
+| `gitnexus://repo/open-lens/process/{name}` | Step-by-step execution trace |
+
+## CLI
+
+| Task | Read this skill file |
+| --- | --- |
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->
+
+<!-- KNOWNS GUIDELINES START -->
+
+**CRITICAL: Start with Knowns MCP `initial` when available. Use `help("tool.*")` or `help("workflow.*")` for domain details on demand.**
+
+## Runtime Guidance
+
+- Knowns is the repository memory layer for humans and the AI-friendly working layer for agents.
+- MCP `initial` is the primary AI bootstrap: project state, tool domains, code rules, and workflow routing.
+- MCP `help` is the primary on-demand source for action schemas and recipes.
+- Treat this file only as a lightweight compatibility entrypoint.
+
+## Minimum Rules
+
+- Use Knowns as the canonical system for tasks, docs, templates, and workflow state.
+- Never manually edit Knowns-managed task or doc markdown.
+- Search first, then read only relevant docs and code.
+- Use `search` for discovery; use MCP `retrieve` tool when a workflow needs structured context with citations. Fall back to CLI `knowns retrieve` if MCP is unavailable.
+- For code operations, use `code` tool: `find`/`symbols` for structure, `references`/`definition` for navigation, `rename`/`replace`/`replace_body`/`insert`/`delete` for editing. Use `help("code.*")` or `help("workflow.code-edit")` for details.
+- Plan before implementation unless the user explicitly overrides that workflow.
+- Validate before considering work complete.
+- A Memory is a fact the NEXT session needs, written from an outcome you reached. Never from a phrase in a request: a prompt is a request, not a conclusion. If an entry carries nothing beyond the message that prompted it, it is not a Memory.
+- `pattern`, `convention` and `failure` are claims about the code, so cite something checkable: a symbol, `@doc/<path>` or `@task-<id>`, never a line number. `preference` is the user's own commitment, so cite who said it and when, and give it a `**Why:**` line; the reason is the only thing that lets a rule apply to a case it does not name.
+- Read with `memory({ action: "list" })` at session start. Write with `memory({ action: "add" })` when work settles something durable: a write nothing conflicts with is live at once, while one matching an existing Memory comes back for review instead of overwriting it.
+
+## Quick Reference
+
+```bash
+knowns doc list --plain               # List docs
+knowns task list --plain              # List tasks
+knowns task <id> --plain              # View task
+knowns doc "<path>" --plain --smart  # View doc
+knowns search "query" --plain        # Search docs/tasks
+knowns retrieve "query" --json      # Retrieve structured context pack (CLI fallback)
+```
+
+<!-- KNOWNS GUIDELINES END -->
