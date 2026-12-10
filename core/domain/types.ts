@@ -170,22 +170,43 @@ export interface ProjectWorkloadResponse {
 export interface MemberWorkloadStat {
   memberId: number; // 0 for an assignee with no matching project membership (e.g. left the team)
   memberName: string;
+  // By type: taskCount + bugCount + otherTypeCount = totalCount.
   taskCount: number;
   bugCount: number;
-  openCount: number;
-  closedCount: number;
-  overdueCount: number;
+  otherTypeCount: number; // User Story, Epic, ...
+  // By status group (see core/domain/status-groups.ts): these five add up to totalCount.
+  openCount: number; // not started: Open, New, and User Stories in specification
+  pendingCount: number;
+  activeCount: number; // in progress, QC, acceptance, release
+  doneCount: number;
+  cancelledCount: number;
+  overdueCount: number; // past deadline and development not yet finished
   totalCount: number;
+  /** The tickets behind the counts, so the table can list the tickets in any cell. */
+  tickets: MemberTicketRef[];
+}
+
+/** One ticket in a Team breakdown row, already sorted into the row's columns. */
+export interface MemberTicketRef {
+  id: number;
+  subject: string;
+  type: string;
+  status: string;
+  deadline: string | null; // Release Dev Date, or the due date when that is empty
+  typeColumn: "task" | "bug" | "other";
+  statusColumn: "open" | "pending" | "active" | "done" | "cancelled";
+  overdue: boolean;
 }
 
 /** Project-wide totals backing the Project Manager mode's summary stat cards. */
 export interface ProjectOverviewStats {
   totalCount: number;
-  openCount: number;
-  closedCount: number;
-  overdueCount: number;
+  openCount: number; // status exactly "Open" (OL-HWBMAB)
+  doneCount: number;
+  cancelledCount: number;
+  overdueCount: number; // past deadline and development not yet finished
   memberCount: number;
-  completionRate: number; // 0-100, rounded
+  completionRate: number | null; // doneCount / (totalCount - cancelledCount), 0-100 rounded; null when undefined
 }
 
 /** Compact, chart-ready response used by Project Manager mode. */

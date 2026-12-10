@@ -92,11 +92,11 @@ export default function PmPage() {
 
   if (!hasValidProject) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Team overview</CardTitle>
+      <Card className="pm-page__project-selection">
+        <CardHeader className="pm-page__project-selection-header">
+          <CardTitle className="pm-page__project-selection-title text-sm font-medium">Team overview</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
+        <CardContent className="pm-page__project-selection-content text-sm text-muted-foreground">
           Select a specific project from the top bar to view its team&apos;s aggregated tasks and bugs.
         </CardContent>
       </Card>
@@ -104,7 +104,7 @@ export default function PmPage() {
   }
 
   if (error && !report) {
-    return <p className="text-sm text-destructive">Failed to load data: {error}</p>;
+    return <p className="pm-page__error pm-page__error--initial text-sm text-destructive">Failed to load data: {error}</p>;
   }
 
   return (
@@ -114,7 +114,7 @@ export default function PmPage() {
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className={`fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
+          className={`pm-page__status fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           Loading report for {rangeLabel}…
@@ -124,43 +124,48 @@ export default function PmPage() {
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className={`fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
+          className={`pm-page__status fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
         >
           <LoaderCircle className="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
-          <div>
-            <span className="shrink-0">Updating project report</span>
-            <p>Loading… {receivedCount.toLocaleString()} {totalCount > 0 ? ` of ${totalCount.toLocaleString()}` : ""} work packages</p>
+          <div className="pm-page__status-content">
+            <span className="pm-page__status-title shrink-0">Updating project report</span>
+            <p className="pm-page__status-progress">Loading… {receivedCount.toLocaleString()} {totalCount > 0 ? ` of ${totalCount.toLocaleString()}` : ""} work packages</p>
           </div>
         </div>
       ) : null}
       {error && report ? (
-        <p className="text-sm text-destructive">Refresh failed; showing partial/cached report: {error}</p>
+        <p className="pm-page__error pm-page__error--refresh text-sm text-destructive">Refresh failed; showing partial/cached report: {error}</p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="pm-page__overview grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Project overview">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="pm-page__overview-skeleton h-24" />)
         ) : (
           <>
-            <StatCard title="Team members" value={report?.overview.memberCount ?? 0} icon={Users} />
-            <StatCard title="Open tickets" value={report?.overview.openCount ?? 0} icon={CircleDot} />
+            <StatCard className="pm-page__stat pm-page__stat--team-members" title="Team members" value={report?.overview.memberCount ?? 0} icon={Users} />
+            <StatCard className="pm-page__stat pm-page__stat--open-tickets" title="Open tickets" value={report?.overview.openCount ?? 0} icon={CircleDot} />
             <StatCard
               title="Overdue tickets"
               value={report?.overview.overdueCount ?? 0}
               icon={AlertTriangle}
-              className={(report?.overview.overdueCount ?? 0) > 0 ? "border-amber-300 dark:border-amber-800" : undefined}
+              className={`pm-page__stat pm-page__stat--overdue ${((report?.overview.overdueCount ?? 0) > 0) ? "border-amber-300 dark:border-amber-800" : ""}`}
             />
-            <StatCard title="Completion rate" value={`${report?.overview.completionRate ?? 0}%`} icon={CheckCircle2} />
+            <StatCard
+              title="Completion rate"
+              value={report?.overview.completionRate == null ? "—" : `${report.overview.completionRate}%`}
+              icon={CheckCircle2}
+              className="pm-page__stat pm-page__stat--completion-rate"
+            />
           </>
         )}
-      </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">
+      <Card className="pm-page__workload">
+        <CardHeader className="pm-page__section-header pm-page__workload-header">
+          <CardTitle className="pm-page__section-title pm-page__workload-title text-sm font-medium">
             Open Task and Bug workload for {projectName} by assignee
           </CardTitle>
-          <CardAction>
+          <CardAction className="pm-page__section-action pm-page__workload-action">
             <ChartHelpDialog
               title="Task and Bug workload by assignee"
               description="Compares the Task and Bug workload assigned to each project member."
@@ -173,49 +178,49 @@ export default function PmPage() {
             </ChartHelpDialog>
           </CardAction>
         </CardHeader>
-        <CardContent>
-          {loading ? <Skeleton className="h-64 w-full" /> : <WorkloadChart data={report?.workload ?? []} />}
+        <CardContent className="pm-page__section-content pm-page__workload-content">
+          {loading ? <Skeleton className="pm-page__workload-skeleton h-64 w-full" /> : <WorkloadChart data={report?.workload ?? []} />}
         </CardContent>
       </Card>
 
-      <div className="pm-page__breakdowns grid gap-4 lg:grid-cols-2">
-        <div>
-          {loading ? <Skeleton className="h-80 w-full" /> : <StatusDonut data={report?.statusBreakdown ?? []} />}
+      <section className="pm-page__breakdowns grid gap-4 lg:grid-cols-2" aria-label="Ticket breakdowns">
+        <div className="pm-page__breakdown pm-page__breakdown--status">
+          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <StatusDonut data={report?.statusBreakdown ?? []} />}
         </div>
-        <div>
-          {loading ? <Skeleton className="h-80 w-full" /> : <TypeDonut data={report?.typeBreakdown ?? []} />}
+        <div className="pm-page__breakdown pm-page__breakdown--type">
+          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <TypeDonut data={report?.typeBreakdown ?? []} />}
         </div>
-      </div>
+      </section>
 
-      <div>
+      <section className="pm-page__trend" aria-label="Completion trend">
         {loading ? (
-          <Skeleton className="h-80 w-full" />
+          <Skeleton className="pm-page__trend-skeleton h-80 w-full" />
         ) : (
           <TrendChart title={TREND_TITLES[getTrendGranularity(dateRange)]} data={report?.trend ?? []} />
         )}
-      </div>
+      </section>
 
-      <div className="pm-page__throughput grid gap-4 lg:grid-cols-2">
-        <div>
+      <section className="pm-page__flow-metrics grid gap-4 lg:grid-cols-2" aria-label="Flow metrics">
+        <div className="pm-page__flow-metric pm-page__flow-metric--burnup">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="pm-page__flow-metric-skeleton h-80 w-full" />
           ) : (
             <BurnupChart title={`Task & Bug burnup (${rangeLabel})`} data={report?.burnup ?? []} />
           )}
         </div>
-        <div>
+        <div className="pm-page__flow-metric pm-page__flow-metric--cfd">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="pm-page__flow-metric-skeleton h-80 w-full" />
           ) : (
             <CfdChart title={`Cumulative flow (${rangeLabel})`} data={report?.cfd ?? []} />
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="pm-page__cycle-time grid gap-4 lg:grid-cols-2">
-        <div>
+      <section className="pm-page__delivery-metrics grid gap-4 lg:grid-cols-2" aria-label="Delivery metrics">
+        <div className="pm-page__delivery-metric pm-page__delivery-metric--throughput">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="pm-page__delivery-metric-skeleton h-80 w-full" />
           ) : (
             <ThroughputChart
               title={`Weekly throughput (${rangeLabel})`}
@@ -223,9 +228,9 @@ export default function PmPage() {
             />
           )}
         </div>
-        <div>
+        <div className="pm-page__delivery-metric pm-page__delivery-metric--cycle-time">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="pm-page__delivery-metric-skeleton h-80 w-full" />
           ) : (
             <CycleTimeChart
               title={`Task & Bug cycle time (${rangeLabel})`}
@@ -233,9 +238,11 @@ export default function PmPage() {
             />
           )}
         </div>
-      </div>
+      </section>
 
-      <MemberBreakdownTable members={report?.memberStats ?? []} loading={loading} />
+      <section className="pm-page__member-breakdown" aria-label="Team breakdown">
+        <MemberBreakdownTable members={report?.memberStats ?? []} loading={loading} />
+      </section>
     </div>
   );
 }
