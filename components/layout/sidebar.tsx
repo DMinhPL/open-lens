@@ -46,7 +46,7 @@ export function Sidebar() {
       )}
       <aside
         className={cn(
-          "sidebar glass-sidebar fixed inset-y-0 left-0 z-50 flex h-screen w-56 shrink-0 flex-col overflow-y-auto border-r border-r-transparent text-sidebar-foreground transition-transform duration-200 md:sticky md:top-0 md:z-0 md:translate-x-0",
+          "sidebar glass-sidebar fixed inset-y-0 left-0 z-50 flex h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-r-transparent text-sidebar-foreground transition-transform duration-200 md:sticky md:top-0 md:z-0 md:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
