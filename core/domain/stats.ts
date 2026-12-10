@@ -17,7 +17,6 @@ import type {
   WorkloadGroupBy,
 } from "@/core/domain/types";
 import { DUMMY_STATUS_NAMES } from "@/core/colors/status-colors";
-import { CFD_STAGE_BY_STATUS, type CfdStage } from "@/core/domain/cfd-stages";
 import { getDateRangeBounds, getTrendGranularity, isWithinDateRange } from "@/core/domain/date-range";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
@@ -54,17 +53,6 @@ function addQuarters(date: Date, quarters: number): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + quarters * 3, 1));
 }
 
-/** Every UTC day of the range up to and including today, so future days don't plot as flat lines. */
-function daysInRange(range: DateRange): Date[] {
-  const { start, end } = getDateRangeBounds(range);
-  const tomorrow = addDays(new Date(), 1);
-  tomorrow.setUTCHours(0, 0, 0, 0);
-  const last = end < tomorrow ? end : tomorrow;
-
-  const days: Date[] = [];
-  for (let day = start; day < last; day = addDays(day, 1)) days.push(day);
-  return days;
-}
 
 /**
  * Determines if a work package is completed.
@@ -74,6 +62,8 @@ function daysInRange(range: DateRange): Date[] {
  * @param {WorkPackage} wp - The work package to check
  * @returns {boolean} True if the work package is completed, false otherwise
  */
+import { computeFlowSnapshots } from "@/core/domain/flow";
+import type { StatusHistoryById } from "@/core/domain/types";
 export function isWorkPackageCompleted(wp: WorkPackage): boolean {
   const statusLabel = wp.statusLabel?.trim().toLowerCase();
   return (wp.percentDone === 100 && statusLabel === "done") || statusLabel === "done" || statusLabel === "developed";
@@ -297,70 +287,22 @@ export function computeTypeThroughput(workPackages: WorkPackage[], range: DateRa
  * Burnup series for Task/Bug tickets: cumulative scope (created) vs. cumulative completed
  * (Done), sampled daily across the selected range (capped at today).
  */
-export function computeBurnup(workPackages: WorkPackage[], range: DateRange): BurnupPoint[] {
-  const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
-
-  const points: BurnupPoint[] = [];
-  for (const dayStart of daysInRange(range)) {
-    const dayEnd = addDays(dayStart, 1);
-
-    const total = relevant.filter((wp) => new Date(wp.createdAt) < dayEnd).length;
-    const completed = relevant.filter(
-      (wp) => isWorkPackageCompleted(wp) && new Date(wp.closedAt ?? wp.updatedAt) < dayEnd,
-    ).length;
-
-    points.push({
-      label: `${dayStart.getUTCDate()}/${dayStart.getUTCMonth() + 1}`,
-      date: dayStart.toISOString(),
-      completed,
-      total,
-    });
-  }
-
-  return points;
+export function computeBurnup(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): BurnupPoint[] {
+  return computeFlowSnapshots(workPackages, range, history).map(({ date, counts }) => ({
+    label: `${date.getUTCDate()}/${date.getUTCMonth() + 1}`,
+    date: date.toISOString(),
+    completed: counts.done,
+    total: Object.values(counts).reduce((sum, count) => sum + count, 0),
+  }));
 }
 
-function classifyCfdStage(wp: WorkPackage): CfdStage {
-  const statusLabel = wp.statusLabel?.trim().toLowerCase();
-  const stage = statusLabel ? CFD_STAGE_BY_STATUS[statusLabel] : undefined;
-  if (stage) return stage;
-  return isWorkPackageCompleted(wp) ? "done" : "backlog";
-}
-
-/**
- * Cumulative flow series for Task/Bug tickets, sampled daily across the selected
- * range (capped at today). Splits the workflow into six stages
- * (backlog → ready → development → review → testing/acceptance → done) so
- * bottlenecks between coding, review, and QA are visible instead of hidden
- * inside a single "In Progress" band.
- */
-export function computeCumulativeFlow(workPackages: WorkPackage[], range: DateRange): CfdPoint[] {
-  const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
-  const points: CfdPoint[] = [];
-  for (const dayStart of daysInRange(range)) {
-    const dayEnd = addDays(dayStart, 1);
-    const counts: Record<CfdStage, number> = {
-      backlog: 0,
-      ready: 0,
-      development: 0,
-      review: 0,
-      testing: 0,
-      done: 0,
-    };
-
-    for (const wp of relevant) {
-      if (new Date(wp.createdAt) >= dayEnd) continue;
-      counts[classifyCfdStage(wp)]++;
-    }
-
-    points.push({
-      label: `${dayStart.getUTCDate()}/${dayStart.getUTCMonth() + 1}`,
-      date: dayStart.toISOString(),
-      ...counts,
-    });
-  }
-
-  return points;
+/** Cumulative flow uses the same daily snapshots as Burnup. */
+export function computeCumulativeFlow(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): CfdPoint[] {
+  return computeFlowSnapshots(workPackages, range, history).map(({ date, counts }) => ({
+    label: `${date.getUTCDate()}/${date.getUTCMonth() + 1}`,
+    date: date.toISOString(),
+    ...counts,
+  }));
 }
 
 /** Completed Task/Bug tickets grouped into seven-day buckets from the start of the selected range. */
@@ -372,16 +314,10 @@ export function computeWeeklyThroughput(
   const { start, end } = getDateRangeBounds(range);
   const now = new Date();
   const points: ThroughputPoint[] = [];
-
   for (let bucketStart = start; bucketStart < end && bucketStart <= now; bucketStart = addDays(bucketStart, 7)) {
     const bucketEnd = addDays(bucketStart, 7);
-    points.push({
-      label: `${bucketStart.getUTCDate()}/${bucketStart.getUTCMonth() + 1}`,
-      date: bucketStart.toISOString(),
-      completedCount: closedInRange(relevant, bucketStart, bucketEnd > end ? end : bucketEnd),
-    });
+    points.push({ label: `${bucketStart.getUTCDate()}/${bucketStart.getUTCMonth() + 1}`, date: bucketStart.toISOString(), completedCount: closedInRange(relevant, bucketStart, bucketEnd > end ? end : bucketEnd) });
   }
-
   return points;
 }
 

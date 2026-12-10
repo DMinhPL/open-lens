@@ -17,7 +17,7 @@ interface MemberBreakdownTableProps {
  */
 export function MemberBreakdownTable({ members, loading }: MemberBreakdownTableProps) {
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-lg border memberBreakdown-table">
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <h2 className="text-sm font-medium">Team breakdown</h2>
       </div>

@@ -29,8 +29,10 @@ function emptyMemberStat(memberId: number, memberName: string): MemberWorkloadSt
   };
 }
 
+/** The developer-set Release Dev date is the authoritative deadline; use OpenProject's due date only when it is absent. */
 function isOverdue(wp: WorkPackage, closed: boolean): boolean {
-  return getDeadlineUrgency(wp.dueDate, closed, 0) === "overdue";
+  const effectiveDueDate = wp.customField25?.trim() || wp.dueDate;
+  return getDeadlineUrgency(effectiveDueDate, closed, 0) === "overdue";
 }
 
 /**
@@ -55,14 +57,13 @@ export function computeMemberWorkload(
     const entry = byName.get(key) ?? emptyMemberStat(0, key);
 
     const closed = isClosedStatus(wp.statusLabel ?? wp.status, statuses);
+    const open = (wp.statusLabel ?? wp.status) === "Open";
     const type = wp.type.trim().toLowerCase();
     if (type === "task") entry.taskCount += 1;
     else if (type === "bug") entry.bugCount += 1;
     if (closed) entry.closedCount += 1;
-    else {
-      entry.openCount += 1;
-      if (isOverdue(wp, closed)) entry.overdueCount += 1;
-    }
+    if (open) entry.openCount += 1;
+    if (!closed && isOverdue(wp, closed)) entry.overdueCount += 1;
     entry.totalCount += 1;
 
     byName.set(key, entry);
@@ -85,12 +86,13 @@ export function computeProjectOverview(
 
   for (const wp of workPackages) {
     const closed = isClosedStatus(wp.statusLabel ?? wp.status, statuses);
+    const open = (wp.statusLabel ?? wp.status) === "Open";
     if (closed) {
       closedCount += 1;
     } else {
-      openCount += 1;
       if (isOverdue(wp, closed)) overdueCount += 1;
     }
+    if (open) openCount += 1;
   }
 
   const totalCount = workPackages.length;

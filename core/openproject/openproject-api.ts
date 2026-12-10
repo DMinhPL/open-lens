@@ -404,3 +404,24 @@ export async function fetchStatuses(instanceUrl: string, apiToken: string): Prom
   const json = await openProjectGet<HalCollection<RawOpenProjectStatus>>(instanceUrl, apiToken, "/api/v3/statuses");
   return (json._embedded?.elements ?? []).map(mapOpenProjectStatus);
 }
+
+interface RawActivity { createdAt: string; details?: { raw?: string }[]; }
+
+export function parseStatusTransitions(activities: RawActivity[], knownStatusNames: string[]): import("@/core/domain/types").StatusTransition[] | null {
+  const known = new Set(knownStatusNames.map((name) => name.toLowerCase()));
+  const transitions: import("@/core/domain/types").StatusTransition[] = [];
+  for (const activity of activities) for (const detail of activity.details ?? []) {
+    const text = detail.raw?.replace(/[*_]/g, "").trim();
+    if (!text) continue;
+    const set = text.match(/^Status set to (.+)$/i);
+    if (set && known.has(set[1].toLowerCase())) { transitions.push({ at: activity.createdAt, status: set[1] }); continue; }
+    const prefix = "Status changed from ";
+    if (!text.startsWith(prefix)) continue;
+    const value = text.slice(prefix.length);
+    for (let index = value.indexOf(" to "); index >= 0; index = value.indexOf(" to ", index + 4)) {
+      const from = value.slice(0, index); const to = value.slice(index + 4);
+      if (known.has(from.toLowerCase()) && known.has(to.toLowerCase())) { transitions.push({ at: activity.createdAt, status: to }); break; }
+    }
+  }
+  return transitions.length ? transitions.sort((a, b) => a.at.localeCompare(b.at)) : null;
+}

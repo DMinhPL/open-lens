@@ -1,3 +1,4 @@
+import type { CfdStage } from "@/core/domain/cfd-stages";
 export type WorkPackageStatus =
   | "New"
   | "In progress"
@@ -92,17 +93,12 @@ export interface CycleTimePoint {
   createdAt: string;
 }
 
-export interface CfdPoint {
-  label: string; // e.g. "7/24"
-  date: string; // ISO date, start of day (UTC)
-  // Stage keys and their display metadata are defined by CFD_STAGES in cfd-stages.ts.
-  backlog: number;
-  ready: number;
-  development: number;
-  review: number;
-  testing: number;
-  done: number;
-}
+/** Stage keys are derived from CFD_STAGES so chart data cannot drift from its stage definitions. */
+export type CfdPoint = { label: string; date: string } & Record<CfdStage, number>;
+
+export interface StatusTransition { at: string; status: string; }
+export type StatusHistoryById = ReadonlyMap<number, readonly StatusTransition[]>;
+export interface FlowHistoryCoverage { loaded: number; total: number; }
 
 export interface WorkloadEntry {
   key: string; // assignee, priority, or project name
@@ -204,6 +200,7 @@ export interface ProjectManagerReport {
   cfd: CfdPoint[];
   throughput: ThroughputPoint[];
   cycleTime: CycleTimePoint[];
+  flowHistory: FlowHistoryCoverage;
   generatedAt: string;
 }
 

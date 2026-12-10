@@ -74,7 +74,10 @@ export default function DashboardPage() {
   const completedThisWeek = useMemo(() => countCompletedSince(workPackages ?? [], daysAgo(7)), [workPackages]);
   const completedThisMonth = useMemo(() => countCompletedSince(workPackages ?? [], monthsAgo(1)), [workPackages]);
   const completedThisQuarter = useMemo(() => countCompletedSince(workPackages ?? [], monthsAgo(3)), [workPackages]);
-  const openCount = useMemo(() => (workPackages ?? []).filter((wp) => wp.status !== "Closed").length, [workPackages]);
+  const openCount = useMemo(
+    () => (workPackages ?? []).filter((wp) => (wp.statusLabel ?? wp.status) === "Open").length,
+    [workPackages],
+  );
   const trend = useMemo(() => computeTrend(workPackages, dateRange), [workPackages, dateRange]);
 
   const statusBreakdown = useMemo(

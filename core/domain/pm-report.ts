@@ -15,6 +15,7 @@ import type {
   OpenProjectProjectMember,
   OpenProjectStatus,
   ProjectManagerReport,
+  StatusHistoryById,
   WorkPackage,
 } from "@/core/domain/types";
 
@@ -24,6 +25,7 @@ export function computeProjectManagerReport(
   members: OpenProjectProjectMember[],
   statuses: OpenProjectStatus[],
   range: DateRange,
+  history: StatusHistoryById = new Map(),
 ): ProjectManagerReport {
   return {
     overview: computeProjectOverview(workPackages, members, statuses),
@@ -38,10 +40,11 @@ export function computeProjectManagerReport(
     statusBreakdown: computeStatusBreakdown(workPackages, getStatusNames(statuses)),
     typeBreakdown: computeTypeBreakdown(workPackages),
     trend: computeTrend(workPackages, range),
-    burnup: computeBurnup(workPackages, range),
-    cfd: computeCumulativeFlow(workPackages, range),
+    burnup: computeBurnup(workPackages, range, history),
+    cfd: computeCumulativeFlow(workPackages, range, history),
     throughput: computeWeeklyThroughput(workPackages, range),
     cycleTime: computeCycleTime(workPackages, range),
+    flowHistory: { loaded: history.size, total: workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug").length },
     generatedAt: new Date().toISOString(),
   };
 }
