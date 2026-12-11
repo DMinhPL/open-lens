@@ -2,16 +2,37 @@
 
 import "@/core/colors/chart-setup";
 import { Bar } from "react-chartjs-2";
+import type { ActiveElement, ChartEvent } from "chart.js";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { getTypeColor } from "@/core/colors/type-colors";
 import type { TaskBugWorkloadEntry } from "@/core/domain/types";
 
+export type WorkloadSegment = "task" | "bug";
+
 interface WorkloadChartProps {
   data: TaskBugWorkloadEntry[];
+  /** Called with the clicked bar and segment. When set, segments show a pointer cursor. */
+  onSegmentClick?: (entry: TaskBugWorkloadEntry, segment: WorkloadSegment) => void;
 }
 
-export function WorkloadChart({ data }: WorkloadChartProps) {
+// Dataset order below: 0 = Task, 1 = Bug.
+const SEGMENT_BY_DATASET: WorkloadSegment[] = ["task", "bug"];
+
+export function WorkloadChart({ data, onSegmentClick }: WorkloadChartProps) {
   const ink = useChartInk();
+
+  const handleClick = (_event: ChartEvent, elements: ActiveElement[]) => {
+    console.log(elements)
+    const element = elements[0];
+    const entry = element ? data[element.index] : undefined;
+    const segment = element ? SEGMENT_BY_DATASET[element.datasetIndex] : undefined;
+    if (entry && segment && onSegmentClick) onSegmentClick(entry, segment);
+  };
+
+  const handleHover = (event: ChartEvent, elements: ActiveElement[]) => {
+    const target = event.native?.target;
+    if (target instanceof HTMLElement) target.style.cursor = onSegmentClick && elements.length > 0 ? "pointer" : "default";
+  };
 
   const chartData = {
     labels: data.map((d) => d.key),
@@ -37,6 +58,8 @@ export function WorkloadChart({ data }: WorkloadChartProps) {
     indexAxis: "y" as const,
     responsive: true,
     maintainAspectRatio: false,
+    onClick: handleClick,
+    onHover: handleHover,
     plugins: {
       legend: {
         display: true,
@@ -67,9 +90,9 @@ export function WorkloadChart({ data }: WorkloadChartProps) {
   return (
     <div className="workload-chart" style={{ height }}>
       {data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No data</p>
+        <p className="workload-chart__empty text-sm text-muted-foreground">No data</p>
       ) : (
-        <Bar data={chartData} options={options} />
+        <Bar className="workload-chart__canvas" data={chartData} options={options} />
       )}
     </div>
   );

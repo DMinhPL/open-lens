@@ -5,7 +5,6 @@ import {
   computeCumulativeFlow,
   computeCycleTime,
   computeStatusBreakdown,
-  computeTaskBugWorkload,
   computeTrend,
   computeTypeBreakdown,
   computeWeeklyThroughput,
@@ -18,6 +17,7 @@ import type {
   StatusHistoryById,
   WorkPackage,
 } from "@/core/domain/types";
+import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
 
 /** Builds the compact read model consumed by Project Manager mode. */
 export function computeProjectManagerReport(
@@ -32,11 +32,13 @@ export function computeProjectManagerReport(
     memberStats: computeMemberWorkload(workPackages, members, statuses).filter(
       (member) => member.totalCount > 0,
     ),
-    workload: computeTaskBugWorkload(
+    // Same rule as the Workload page: only Task/Bug whose development is not finished.
+    workload: computeOpenTaskBugWorkload(
       workPackages,
       "assignee",
       members.map((member) => member.name),
-    ).filter((entry) => entry.taskCount + entry.bugCount > 0),
+      statuses,
+    ),
     statusBreakdown: computeStatusBreakdown(workPackages, getStatusNames(statuses)),
     typeBreakdown: computeTypeBreakdown(workPackages),
     trend: computeTrend(workPackages, range),

@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
-import type { MemberTicketRef } from "@/core/domain/types";
+import type { MemberTicketRef, TaskBugWorkloadEntry } from "@/core/domain/types";
 
 export interface MemberTicketsSelection {
   memberName: string;
@@ -12,13 +12,34 @@ export interface MemberTicketsSelection {
   tickets: MemberTicketRef[];
 }
 
+/** Dialog contents for a clicked workload bar segment, e.g. "Duy Tran Khanh · Open bugs (22)". */
+export function workloadSegmentSelection(
+  entry: TaskBugWorkloadEntry,
+  segment: "task" | "bug",
+): MemberTicketsSelection {
+  return {
+    memberName: entry.key,
+    columnLabel: segment === "task" ? "Open tasks" : "Open bugs",
+    tickets: (entry.tickets ?? []).filter((ticket) => ticket.typeColumn === segment),
+  };
+}
+
+export const WORKLOAD_DIALOG_DESCRIPTION =
+  "Unfinished development work (Open, Pending or In Progress). Select a ticket number or subject to open it in OpenProject.";
+
 interface MemberTicketsDialogProps {
   selection: MemberTicketsSelection | null;
   onClose: () => void;
+  /** Text under the title; defaults to the Team breakdown wording. */
+  description?: string;
 }
 
-/** Lists the tickets behind one Team breakdown number, each linking to OpenProject. */
-export function MemberTicketsDialog({ selection, onClose }: MemberTicketsDialogProps) {
+/** Lists the tickets behind one Team breakdown number or workload bar, each linking to OpenProject. */
+export function MemberTicketsDialog({
+  selection,
+  onClose,
+  description = "Tickets counted in this cell. Select a ticket number or subject to open it in OpenProject.",
+}: MemberTicketsDialogProps) {
   const { settings } = useOpSettings();
   const tickets = selection?.tickets ?? [];
 
@@ -30,9 +51,7 @@ export function MemberTicketsDialog({ selection, onClose }: MemberTicketsDialogP
           <DialogTitle className="member-tickets-dialog__title">
             {selection?.memberName} · {selection?.columnLabel} ({tickets.length})
           </DialogTitle>
-          <DialogDescription className="member-tickets-dialog__description">
-            Tickets counted in this cell. Select a ticket number or subject to open it in OpenProject.
-          </DialogDescription>
+          <DialogDescription className="member-tickets-dialog__description">{description}</DialogDescription>
         </DialogHeader>
         {/* Scrolls both ways. The Table's own container is set to overflow-visible so the column headings can stick to the top of this area. */}
         <div className="member-tickets-dialog__scroll-area min-h-0 flex-1 overflow-auto *:data-[slot=table-container]:overflow-visible">

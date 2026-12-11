@@ -5,9 +5,14 @@ import { skipToken } from "@reduxjs/toolkit/query/react";
 import { useFilters } from "@/core/filters-context";
 import { useGetProjectWorkloadQuery } from "@/core/api/api-slice";
 import { useAppSelector } from "@/core/store/hooks";
-import { computeTaskBugWorkload } from "@/core/domain/stats";
-import { isClosedStatus } from "@/core/colors/status-colors";
+import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
 import { WorkloadChart } from "@/components/dashboard/workload-chart";
+import {
+  MemberTicketsDialog,
+  WORKLOAD_DIALOG_DESCRIPTION,
+  workloadSegmentSelection,
+  type MemberTicketsSelection,
+} from "@/feature/pm/components/member-tickets-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +28,7 @@ export default function WorkloadPage() {
   const { project, projects } = useFilters();
   const statuses = useAppSelector((state) => state.common.statuses);
   const [groupBy, setGroupBy] = useState<WorkloadGroupBy>("assignee");
+  const [selection, setSelection] = useState<MemberTicketsSelection | null>(null);
   const projectId = project === "all" ? null : Number(project);
   const hasValidProject = projectId !== null && Number.isSafeInteger(projectId) && projectId > 0;
   const {
@@ -35,18 +41,16 @@ export default function WorkloadPage() {
   const members = useMemo(() => data?.members ?? [], [data]);
   const projectName = projects.find((candidate) => candidate.id === projectId)?.name ?? "Selected project";
 
-  const openOnly = useMemo(
-    () => workPackages.filter((wp) => !isClosedStatus(wp.statusLabel ?? wp.status, statuses)),
-    [workPackages, statuses],
-  );
+  // Only Task/Bug whose development is not finished (Open, Pending, In Progress); same rule as the PM page.
   const workload = useMemo(
     () =>
-      computeTaskBugWorkload(
-        openOnly,
+      computeOpenTaskBugWorkload(
+        workPackages,
         groupBy,
         groupBy === "assignee" ? members.map((member) => member.name) : [],
-      ).filter((entry) => entry.taskCount + entry.bugCount > 0),
-    [openOnly, groupBy, members],
+        statuses,
+      ),
+    [workPackages, groupBy, members, statuses],
   );
 
   if (!hasValidProject) {
@@ -85,7 +89,24 @@ export default function WorkloadPage() {
           </Tabs>
         </CardHeader>
         <CardContent className="workload-page__content">
-          {loading ? <Skeleton className="workload-page__loading h-64 w-full" /> : <WorkloadChart data={workload} />}
+          {loading ? (
+            <Skeleton className="workload-page__loading h-64 w-full" />
+          ) : (
+            <WorkloadChart
+              data={workload}
+              onSegmentClick={(entry, segment) => setSelection(workloadSegmentSelection(entry, segment))}
+            />
+          )}
+          <p className="workload-page__note mt-3 text-xs text-muted-foreground">
+            Tasks and Bugs not yet finished by development (Open, Pending or In Progress). QC (Resolved, In
+            Reviewed) and finished work are excluded. Current snapshot: the date range does not change this chart.
+            Select a Task or Bug segment to list its tickets.
+          </p>
+          <MemberTicketsDialog
+            selection={selection}
+            onClose={() => setSelection(null)}
+            description={WORKLOAD_DIALOG_DESCRIPTION}
+          />
         </CardContent>
       </Card>
     </div>

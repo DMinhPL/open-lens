@@ -6,6 +6,12 @@ import { usePmReportStream } from "@/feature/pm/use-pm-report-stream";
 import { useFilters } from "@/core/filters-context";
 import { StatCard } from "@/feature/dashboard/components/stat-card";
 import { MemberBreakdownTable } from "@/feature/pm/components/member-breakdown-table";
+import {
+  MemberTicketsDialog,
+  WORKLOAD_DIALOG_DESCRIPTION,
+  workloadSegmentSelection,
+  type MemberTicketsSelection,
+} from "@/feature/pm/components/member-tickets-dialog";
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -78,6 +84,7 @@ export default function PmPage() {
   const streaming = Boolean(report) && !isComplete && !error;
   const statusActive = loading || streaming;
   const [isStatusVisible, setIsStatusVisible] = useState(statusActive);
+  const [workloadSelection, setWorkloadSelection] = useState<MemberTicketsSelection | null>(null);
 
   useEffect(() => {
     if (statusActive) {
@@ -168,18 +175,32 @@ export default function PmPage() {
           <CardAction className="pm-page__section-action pm-page__workload-action">
             <ChartHelpDialog
               title="Task and Bug workload by assignee"
-              description="Compares the Task and Bug workload assigned to each project member."
+              description="Compares the unfinished Task and Bug work assigned to each project member."
             >
-              <p className="text-sm text-muted-foreground">
-                Each horizontal bar represents an assignee. Its Task and Bug segments show
-                the mix and total volume of work attributed to that person. Longer bars
-                indicate heavier workload, but do not account for ticket size or complexity.
+              <p className="pm-page__workload-help text-sm text-muted-foreground">
+                Each horizontal bar represents an assignee. Its Task and Bug segments count tickets
+                not yet finished by development: Open, Pending or In Progress. QC (Resolved, In
+                Reviewed) and finished work are excluded. Longer bars indicate heavier workload, but
+                do not account for ticket size or complexity. Current snapshot: the date range does
+                not change this chart. Select a Task or Bug segment to list its tickets.
               </p>
             </ChartHelpDialog>
           </CardAction>
         </CardHeader>
         <CardContent className="pm-page__section-content pm-page__workload-content">
-          {loading ? <Skeleton className="pm-page__workload-skeleton h-64 w-full" /> : <WorkloadChart data={report?.workload ?? []} />}
+          {loading ? (
+            <Skeleton className="pm-page__workload-skeleton h-64 w-full" />
+          ) : (
+            <WorkloadChart
+              data={report?.workload ?? []}
+              onSegmentClick={(entry, segment) => setWorkloadSelection(workloadSegmentSelection(entry, segment))}
+            />
+          )}
+          <MemberTicketsDialog
+            selection={workloadSelection}
+            onClose={() => setWorkloadSelection(null)}
+            description={WORKLOAD_DIALOG_DESCRIPTION}
+          />
         </CardContent>
       </Card>
 

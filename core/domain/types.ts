@@ -110,6 +110,8 @@ export interface TaskBugWorkloadEntry {
   key: string;
   taskCount: number;
   bugCount: number;
+  /** The tickets behind the bar, so a click can list them. Set by `computeOpenTaskBugWorkload`. */
+  tickets?: MemberTicketRef[];
 }
 
 export interface DashboardStats {

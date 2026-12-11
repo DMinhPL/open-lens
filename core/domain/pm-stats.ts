@@ -58,8 +58,11 @@ const STATUS_COLUMN_BY_GROUP: Record<StatusGroup, MemberTicketRef["statusColumn"
   cancelled: "cancelled",
 };
 
-/** Sorts one ticket into the Team breakdown's type and status columns. Counts are derived from this. */
-function toMemberTicketRef(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): MemberTicketRef {
+/**
+ * Sorts one ticket into the Team breakdown's type and status columns. Counts are derived from this.
+ * Also used for the workload charts' ticket lists (core/domain/workload.ts).
+ */
+export function toMemberTicketRef(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): MemberTicketRef {
   const group = statusGroupOf(wp, statuses);
   const type = wp.type.trim().toLowerCase();
   return {
