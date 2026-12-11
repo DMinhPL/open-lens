@@ -2,6 +2,8 @@
 
 open-lens is a project/ticket intelligence dashboard for [OpenProject](https://www.openproject.org/), built with [Next.js](https://nextjs.org). It surfaces burnup, throughput, workload, and hierarchy views over OpenProject work packages so teams can track delivery health without living inside the ticket tracker.
 
+> **Full project overview** (purpose, features, metric rules, architecture, structure): [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)
+
 ## Features
 
 - **Dashboard** — burnup, ticket-type throughput, and stuck-ticket charts (Chart.js / Recharts)
