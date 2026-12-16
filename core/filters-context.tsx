@@ -11,7 +11,10 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 interface FiltersContextValue {
   allWorkPackages: WorkPackage[];
   workPackages: WorkPackage[];
+  /** First load only: no work packages yet. Pages show skeletons for this. */
   loading: boolean;
+  /** Any request in flight, including a background refetch; current data stays on screen. */
+  refreshing: boolean;
   error: string | null;
   projects: OpenProjectProjectSummary[];
   project: string;
@@ -30,7 +33,8 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
   const userProjects = useAppSelector((state) => state.user.projects);
   const {
     data,
-    isFetching: loading,
+    isLoading: loading,
+    isFetching: refreshing,
     error: queryError,
     refetch: refresh,
   } = useGetMyWorkPackagesQuery(undefined, { skip: pathname.startsWith("/pm") });
@@ -100,6 +104,7 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
     allWorkPackages,
     workPackages,
     loading,
+    refreshing,
     error,
     projects: userProjects ?? [],
     project,

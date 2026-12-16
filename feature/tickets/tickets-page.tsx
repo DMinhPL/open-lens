@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFilters } from "@/core/filters-context";
+import { useDebouncedCallback } from "@/core/hooks/use-debounced-callback";
 import {
   Table,
   TableBody,
@@ -44,10 +45,19 @@ import {
 import { isWithinDateRange } from "@/core/domain/date-range";
 import { formatDateDDMMYYYY, cn } from "@/core/utils";
 import { getTypeBadgeStyle } from "@/core/colors/type-colors";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { toast } from "sonner";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WarehouseFloor } from "@/feature/tickets/components/warehouse-floor";
+import type { BoxDensity } from "@/feature/tickets/components/package-box";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+
+type TicketsView = "warehouse" | "table";
+const DEFAULT_VIEW: TicketsView = "warehouse";
 const DEFAULT_PAGE_SIZE = 20;
+/** Wait this long after the last keystroke before the search goes into the URL. */
+const SEARCH_DEBOUNCE_MS = 500;
 
 function formatDateTime(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -86,6 +96,9 @@ function TicketsContent() {
   const searchParams = useSearchParams();
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [statusId, setStatusId] = useState("");
+  // Statuses OpenProject's workflow allows for the open ticket: "loading", or null when unavailable.
+  const [allowedStatuses, setAllowedStatuses] = useState<{ id: number; name: string }[] | "loading" | null>(null);
+  const allowedStatusesRequestRef = useRef(0);
   const [startDate, setStartDate] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -99,6 +112,8 @@ function TicketsContent() {
   const selectedStatuses = searchParams.getAll("status");
   const selectedTypes = searchParams.getAll("type");
   const priority = searchParams.get("priority") ?? "all";
+  const view: TicketsView = searchParams.get("view") === "table" ? "table" : DEFAULT_VIEW;
+  const boxDensity: BoxDensity = searchParams.get("boxes") === "labelled" ? "labelled" : "compact";
   const sizeParam = Number(searchParams.get("size"));
   const pageSize = PAGE_SIZE_OPTIONS.includes(sizeParam) ? sizeParam : DEFAULT_PAGE_SIZE;
   const requestedPage = Math.max(1, Math.floor(Number(searchParams.get("page"))) || 1);
@@ -123,7 +138,28 @@ function TicketsContent() {
 
   const setSearch = (value: string) => updateQuery((p) => setSingle(p, "q", value, ""));
 
+  // The input shows what is typed at once; the URL (and the navigation it triggers) only follows
+  // once typing pauses. If ?q= changes from outside (Back, a shared link), the input follows it.
+  const [searchDraft, setSearchDraft] = useState(search);
+  const [syncedSearch, setSyncedSearch] = useState(search);
+  if (search !== syncedSearch) {
+    setSyncedSearch(search);
+    setSearchDraft(search);
+  }
+  const commitSearch = useDebouncedCallback(setSearch, SEARCH_DEBOUNCE_MS);
+
+  function handleSearchChange(value: string) {
+    setSearchDraft(value);
+    commitSearch(value);
+  }
+
   const setPriority = (value: string) => updateQuery((p) => setSingle(p, "priority", value, "all"));
+
+  const setView = (value: TicketsView) =>
+    updateQuery((p) => setSingle(p, "view", value, DEFAULT_VIEW), { resetPage: false });
+
+  const setBoxDensity = (value: BoxDensity) =>
+    updateQuery((p) => setSingle(p, "boxes", value, "compact"), { resetPage: false });
 
   const setPageSize = (value: number) =>
     updateQuery((p) => setSingle(p, "size", String(value), String(DEFAULT_PAGE_SIZE)));
@@ -188,6 +224,23 @@ function TicketsContent() {
     setStartDate(ticket.startDate ?? "");
     setDueDate(ticket.dueDate ?? "");
     setSaveError(null);
+    void loadAllowedStatuses(ticket.id);
+  }
+
+  async function loadAllowedStatuses(ticketId: number) {
+    const requestId = ++allowedStatusesRequestRef.current;
+    setAllowedStatuses("loading");
+    try {
+      const result = await apiFetch<{ statuses: { id: number; name: string }[] }>(
+        `/api/openproject/work-packages/${ticketId}/allowed-statuses`,
+      );
+      if (requestId === allowedStatusesRequestRef.current) {
+        setAllowedStatuses(result.statuses.length > 0 ? result.statuses : null);
+      }
+    } catch {
+      // Without workflow data the dialog falls back to every status; OpenProject still rejects invalid moves.
+      if (requestId === allowedStatusesRequestRef.current) setAllowedStatuses(null);
+    }
   }
 
   function handleTicketRowKeyDown(event: KeyboardEvent<HTMLTableRowElement>, ticket: (typeof workPackages)[number]) {
@@ -237,6 +290,7 @@ function TicketsContent() {
       return;
     }
 
+    // Only the dialog shows progress; the page keeps its data while the save runs.
     setSaving(true);
     setSaveError(null);
     try {
@@ -244,12 +298,21 @@ function TicketsContent() {
         method: "PATCH",
         body: JSON.stringify(updates),
       });
-      await refresh();
       const errors = Object.values(result.errors ?? {});
-      if (errors.length === 0) setSelectedTicketId(null);
-      else setSaveError(errors.join(" "));
+      // Some changes may have been applied even when others failed, so refetch in the background either way.
+      void refresh();
+      if (errors.length === 0) {
+        setSelectedTicketId(null);
+        toast.success(`Ticket #${selectedTicket.id} saved`);
+      } else {
+        const message = errors.join(" ");
+        setSaveError(message);
+        toast.error(`Some changes to #${selectedTicket.id} were not saved`, { description: message });
+      }
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to save ticket changes.");
+      const message = error instanceof Error ? error.message : "Failed to save ticket changes.";
+      setSaveError(message);
+      toast.error(`Could not save ticket #${selectedTicket.id}`, { description: message });
     } finally {
       setSaving(false);
     }
@@ -264,8 +327,8 @@ function TicketsContent() {
       <div className="tickets-page__filters flex flex-wrap items-center gap-3">
         <Input
           placeholder="Search tickets…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={searchDraft}
+          onChange={(e) => handleSearchChange(e.target.value)}
           className="tickets-page__search max-w-xs"
         />
         <DropdownMenu>
@@ -346,161 +409,195 @@ function TicketsContent() {
         <span className="tickets-page__count ml-auto text-sm text-muted-foreground">
           {loading ? "Loading…" : `${filtered.length} ticket${filtered.length === 1 ? "" : "s"}`}
         </span>
+        <Tabs className="tickets-page__view-tabs" value={view} onValueChange={(value) => setView(value as TicketsView)}>
+          <TabsList className="tickets-page__view-list" aria-label="Tickets view">
+            <TabsTrigger className="tickets-page__view-tab tickets-page__view-tab--warehouse" value="warehouse">
+              Warehouse
+            </TabsTrigger>
+            <TabsTrigger className="tickets-page__view-tab tickets-page__view-tab--table" value="table">
+              Table
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      <div className="tickets-page__table rounded-lg border">
-        {loading ? (
-          <div className="tickets-page__loading space-y-2 p-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
+      {view === "warehouse" ? (
+        loading ? (
+          <div className="tickets-page__warehouse-loading flex gap-3 overflow-hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="tickets-page__warehouse-skeleton h-96 w-72 shrink-0 rounded-xl" />
             ))}
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="tickets-page__header-row">
-                <TableHead className="tickets-page__header-cell w-16 text-right">Order</TableHead>
-                <TableHead>Subject</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created by</TableHead>
-                <TableHead>Created at</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Project</TableHead>
-                <TableHead>Progress</TableHead>
-                <TableHead>Start date</TableHead>
-                <TableHead>Release Dev</TableHead>
-                <TableHead>Due date</TableHead>
-                <TableHead className="tickets-page__header-cell text-right">Logged time</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 ? (
-                <TableRow className="tickets-page__empty-row">
-                  <TableCell colSpan={13} className="tickets-page__empty-state text-center text-muted-foreground">
-                    No tickets assigned to you match the current filters.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                pageRows.map((wp, index) => {
-                  const releaseDevUrgency = getReleaseDevUrgency(wp);
-
-                  return (
-                    <TableRow
-                      key={wp.id}
-                      role="link"
-                      tabIndex={0}
-                      aria-label={`View ticket ${wp.subject}${getReleaseDevUrgencyLabel(releaseDevUrgency)}`}
-                      className={cn(
-                        "tickets-page__row",
-                        "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        getReleaseDevRowClassName(releaseDevUrgency),
-                      )}
-                      onClick={() => openTicket(wp)}
-                      onKeyDown={(event) => handleTicketRowKeyDown(event, wp)}
-                    >
-                      <TableCell className="tickets-page__cell tickets-page__order-cell text-center text-muted-foreground">{pageStart + index + 1}</TableCell>
-                      <TableCell className="tickets-page__cell tickets-page__subject-cell max-w-80 font-medium">
-                        <span className="tickets-page__subject block truncate" title={wp.subject}>
-                          {wp.subject}
-                        </span>
-                      </TableCell>
-                      <TableCell className="tickets-page__cell tickets-page__type-cell">
-                        <Badge variant="outline" className={getTypeBadgeStyle(wp.type)}>
-                          <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
-                          {wp.type}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="tickets-page__cell tickets-page__status-cell">
-                        <StatusBadge status={wp.statusLabel ?? wp.status} />
-                      </TableCell>
-                      <TableCell className="tickets-page__cell text-muted-foreground">{wp.author}</TableCell>
-                      <TableCell className="tickets-page__cell text-muted-foreground">{formatDateTime(wp.createdAt)}</TableCell>
-                      <TableCell className="tickets-page__cell tickets-page__progress-cell">
-                        <Badge variant="outline">{wp.priorityLabel ?? wp.priority}</Badge>
-                      </TableCell>
-                      <TableCell className="tickets-page__cell text-muted-foreground">{wp.project}</TableCell>
-                      <TableCell className="tickets-page__cell tickets-page__progress-cell">
-                        <div className="tickets-page__progress flex min-w-28 items-center gap-2">
-                          <div className="tickets-page__progress-track h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="tickets-page__progress-bar h-full rounded-full bg-primary"
-                              style={{ width: `${Math.min(100, Math.max(0, wp.percentDone))}%` }}
-                            />
-                          </div>
-                          <span className="tickets-page__progress-value w-9 text-right text-muted-foreground">{wp.percentDone}%</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="tickets-page__cell text-muted-foreground">{formatDateDDMMYYYY(wp.startDate)}</TableCell>
-                      <TableCell
-                        className={cn("tickets-page__cell", "text-muted-foreground", getReleaseDevCellClassName(releaseDevUrgency))}
-                      >
-                        {formatDateDDMMYYYY(wp.customField25)}
-                      </TableCell>
-                      <TableCell className="tickets-page__cell text-muted-foreground">{formatDateDDMMYYYY(wp.dueDate)}</TableCell>
-                      <TableCell className="tickets-page__cell text-right text-muted-foreground">
-                        {formatHours(wp.spentHours)}
+          <WarehouseFloor
+            workPackages={filtered}
+            statuses={ticketStatuses}
+            density={boxDensity}
+            onDensityChange={setBoxDensity}
+            onOpen={openTicket}
+          />
+        )
+      ) : (
+        <>
+          <div className="tickets-page__table rounded-lg border">
+            {loading ? (
+              <div className="tickets-page__loading space-y-2 p-4">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="tickets-page__header-row">
+                    <TableHead className="tickets-page__header-cell w-16 text-right">Order</TableHead>
+                    <TableHead>Subject</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Created by</TableHead>
+                    <TableHead>Created at</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Project</TableHead>
+                    <TableHead>Progress</TableHead>
+                    <TableHead>Start date</TableHead>
+                    <TableHead>Release Dev</TableHead>
+                    <TableHead>Due date</TableHead>
+                    <TableHead className="tickets-page__header-cell text-right">Logged time</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow className="tickets-page__empty-row">
+                      <TableCell colSpan={13} className="tickets-page__empty-state text-center text-muted-foreground">
+                        No tickets assigned to you match the current filters.
                       </TableCell>
                     </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+                  ) : (
+                    pageRows.map((wp, index) => {
+                      const releaseDevUrgency = getReleaseDevUrgency(wp);
 
-      {!loading && filtered.length > 0 ? (
-        <div className="tickets-page__pagination flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <div className="tickets-page__page-size flex items-center gap-2">
-            <span>Rows per page</span>
-            <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
-              <SelectTrigger size="sm" className="tickets-page__page-size-trigger w-20" aria-label="Rows per page">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAGE_SIZE_OPTIONS.map((option) => (
-                  <SelectItem key={option} value={String(option)}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                      return (
+                        <TableRow
+                          key={wp.id}
+                          role="link"
+                          tabIndex={0}
+                          aria-label={`View ticket ${wp.subject}${getReleaseDevUrgencyLabel(releaseDevUrgency)}`}
+                          className={cn(
+                            "tickets-page__row",
+                            "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            getReleaseDevRowClassName(releaseDevUrgency),
+                          )}
+                          onClick={() => openTicket(wp)}
+                          onKeyDown={(event) => handleTicketRowKeyDown(event, wp)}
+                        >
+                          <TableCell className="tickets-page__cell tickets-page__order-cell text-center text-muted-foreground">{pageStart + index + 1}</TableCell>
+                          <TableCell className="tickets-page__cell tickets-page__subject-cell max-w-80 font-medium">
+                            <span className="tickets-page__subject block truncate" title={wp.subject}>
+                              {wp.subject}
+                            </span>
+                          </TableCell>
+                          <TableCell className="tickets-page__cell tickets-page__type-cell">
+                            <Badge variant="outline" className={getTypeBadgeStyle(wp.type)}>
+                              <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+                              {wp.type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="tickets-page__cell tickets-page__status-cell">
+                            <StatusBadge status={wp.statusLabel ?? wp.status} />
+                          </TableCell>
+                          <TableCell className="tickets-page__cell text-muted-foreground">{wp.author}</TableCell>
+                          <TableCell className="tickets-page__cell text-muted-foreground">{formatDateTime(wp.createdAt)}</TableCell>
+                          <TableCell className="tickets-page__cell tickets-page__progress-cell">
+                            <Badge variant="outline">{wp.priorityLabel ?? wp.priority}</Badge>
+                          </TableCell>
+                          <TableCell className="tickets-page__cell text-muted-foreground">{wp.project}</TableCell>
+                          <TableCell className="tickets-page__cell tickets-page__progress-cell">
+                            <div className="tickets-page__progress flex min-w-28 items-center gap-2">
+                              <div className="tickets-page__progress-track h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="tickets-page__progress-bar h-full rounded-full bg-primary"
+                                  style={{ width: `${Math.min(100, Math.max(0, wp.percentDone))}%` }}
+                                />
+                              </div>
+                              <span className="tickets-page__progress-value w-9 text-right text-muted-foreground">{wp.percentDone}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="tickets-page__cell text-muted-foreground">{formatDateDDMMYYYY(wp.startDate)}</TableCell>
+                          <TableCell
+                            className={cn("tickets-page__cell", "text-muted-foreground", getReleaseDevCellClassName(releaseDevUrgency))}
+                          >
+                            {formatDateDDMMYYYY(wp.customField25)}
+                          </TableCell>
+                          <TableCell className="tickets-page__cell text-muted-foreground">{formatDateDDMMYYYY(wp.dueDate)}</TableCell>
+                          <TableCell className="tickets-page__cell text-right text-muted-foreground">
+                            {formatHours(wp.spentHours)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            )}
           </div>
-          <div className="tickets-page__page-nav flex items-center gap-3">
-            <span className="tickets-page__page-range">
-              {pageStart + 1}–{pageStart + pageRows.length} of {filtered.length}
-            </span>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="tickets-page__page-prev"
-                aria-label="Previous page"
-                disabled={page <= 1}
-                onClick={() => goToPage(page - 1)}
-              >
-                <ChevronLeftIcon />
-              </Button>
-              <span className="tickets-page__page-indicator min-w-20 text-center">
-                Page {page} of {pageCount}
-              </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="tickets-page__page-next"
-                aria-label="Next page"
-                disabled={page >= pageCount}
-                onClick={() => goToPage(page + 1)}
-              >
-                <ChevronRightIcon />
-              </Button>
+
+          {!loading && filtered.length > 0 ? (
+            <div className="tickets-page__pagination flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+              <div className="tickets-page__page-size flex items-center gap-2">
+                <span>Rows per page</span>
+                <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
+                  <SelectTrigger size="sm" className="tickets-page__page-size-trigger w-20" aria-label="Rows per page">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAGE_SIZE_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={String(option)}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="tickets-page__page-nav flex items-center gap-3">
+                <span className="tickets-page__page-range">
+                  {pageStart + 1}–{pageStart + pageRows.length} of {filtered.length}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    className="tickets-page__page-prev"
+                    aria-label="Previous page"
+                    disabled={page <= 1}
+                    onClick={() => goToPage(page - 1)}
+                  >
+                    <ChevronLeftIcon />
+                  </Button>
+                  <span className="tickets-page__page-indicator min-w-20 text-center">
+                    Page {page} of {pageCount}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    className="tickets-page__page-next"
+                    aria-label="Next page"
+                    disabled={page >= pageCount}
+                    onClick={() => goToPage(page + 1)}
+                  >
+                    <ChevronRightIcon />
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
+        </>
+      )}
 
-      <Dialog open={selectedTicket !== null} onOpenChange={(open) => !open && setSelectedTicketId(null)}>
+      <Dialog
+        open={selectedTicket !== null}
+        // Stay open while a save is running, so its result always has somewhere to show.
+        onOpenChange={(open) => !open && !saving && setSelectedTicketId(null)}
+      >
         <DialogContent className="tickets-page__ticket-dialog max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-xl">
           {selectedTicket && (
             <>
@@ -511,110 +608,121 @@ function TicketsContent() {
                 </DialogDescription>
               </DialogHeader>
 
-              <dl className="tickets-page__ticket-details grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-muted-foreground">Project</dt>
-                  <dd>{selectedTicket.project}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Status</dt>
-                  <dd>
-                    <Select
-                      value={
-                        statusId ||
-                        String(ticketStatuses.find((status) => status.name === (selectedTicket.statusLabel ?? selectedTicket.status))?.id ?? "")
-                      }
-                      onValueChange={setStatusId}
-                    >
-                      <SelectTrigger size="sm" aria-label="Ticket status">
-                        <SelectValue placeholder={selectedTicket.statusLabel ?? selectedTicket.status} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ticketStatuses.map((status) => (
-                          <SelectItem key={status.id} value={String(status.id)}>
-                            {status.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Assignee</dt>
-                  <dd>{selectedTicket.assignee || "Unassigned"}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Created by</dt>
-                  <dd>{selectedTicket.author}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Created at</dt>
-                  <dd>{formatDateTime(selectedTicket.createdAt)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Last updated</dt>
-                  <dd>{formatDateTime(selectedTicket.updatedAt)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Progress (%)</dt>
-                  <dd>
-                    <Input
-                      aria-label="Ticket progress percent"
-                      className="h-8"
-                      defaultValue={selectedTicket.percentDone}
-                      max={100}
-                      min={0}
-                      ref={progressInputRef}
-                      type="number"
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Log time (hours)</dt>
-                  <dd>
-                    <Input
-                      aria-label="Hours to log"
-                      className="h-8"
-                      defaultValue=""
-                      min={0}
-                      placeholder={`Current total: ${formatHours(selectedTicket.spentHours)}`}
-                      ref={loggedHoursInputRef}
-                      step="0.25"
-                      type="number"
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Start date</dt>
-                  <dd>
-                    <Input
-                      aria-label="Ticket start date"
-                      className="h-8"
-                      onChange={(event) => setStartDate(event.target.value)}
-                      type="date"
-                      value={startDate}
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Due date</dt>
-                  <dd>
-                    <Input
-                      aria-label="Ticket due date"
-                      className="h-8"
-                      onChange={(event) => setDueDate(event.target.value)}
-                      type="date"
-                      value={dueDate}
-                    />
-                  </dd>
-                </div>
-              </dl>
+              {/* A disabled fieldset locks every field and the status picker while the save runs. */}
+              <fieldset disabled={saving} className="tickets-page__ticket-fieldset contents">
+                <dl
+                  aria-busy={saving}
+                  className="tickets-page__ticket-details grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-muted-foreground">Project</dt>
+                    <dd>{selectedTicket.project}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd>
+                      <Select
+                        value={
+                          statusId ||
+                          String(ticketStatuses.find((status) => status.name === (selectedTicket.statusLabel ?? selectedTicket.status))?.id ?? "")
+                        }
+                        onValueChange={setStatusId}
+                        disabled={allowedStatuses === "loading"}
+                      >
+                        <SelectTrigger size="sm" aria-label="Ticket status">
+                          <SelectValue placeholder={selectedTicket.statusLabel ?? selectedTicket.status} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(Array.isArray(allowedStatuses) ? allowedStatuses : ticketStatuses).map((status) => (
+                            <SelectItem key={status.id} value={String(status.id)}>
+                              {status.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Assignee</dt>
+                    <dd>{selectedTicket.assignee || "Unassigned"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Created by</dt>
+                    <dd>{selectedTicket.author}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Created at</dt>
+                    <dd>{formatDateTime(selectedTicket.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Last updated</dt>
+                    <dd>{formatDateTime(selectedTicket.updatedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Progress (%)</dt>
+                    <dd>
+                      <Input
+                        aria-label="Ticket progress percent"
+                        className="h-8"
+                        defaultValue={selectedTicket.percentDone}
+                        max={100}
+                        min={0}
+                        ref={progressInputRef}
+                        type="number"
+                      />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Log time (hours)</dt>
+                    <dd>
+                      <Input
+                        aria-label="Hours to log"
+                        className="h-8"
+                        defaultValue=""
+                        min={0}
+                        placeholder={`Current total: ${formatHours(selectedTicket.spentHours)}`}
+                        ref={loggedHoursInputRef}
+                        step="0.25"
+                        type="number"
+                      />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Start date</dt>
+                    <dd>
+                      <Input
+                        aria-label="Ticket start date"
+                        className="h-8"
+                        onChange={(event) => setStartDate(event.target.value)}
+                        type="date"
+                        value={startDate}
+                      />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Due date</dt>
+                    <dd>
+                      <Input
+                        aria-label="Ticket due date"
+                        className="h-8"
+                        onChange={(event) => setDueDate(event.target.value)}
+                        type="date"
+                        value={dueDate}
+                      />
+                    </dd>
+                  </div>
+                </dl>
+              </fieldset>
 
               <p className="text-xs text-muted-foreground">Logging time adds hours to the ticket&apos;s current total.</p>
-              {saveError ? <p className="text-sm text-destructive">{saveError}</p> : null}
+              {saveError ? (
+                <p role="alert" className="tickets-page__ticket-save-error text-sm text-destructive">
+                  {saveError}
+                </p>
+              ) : null}
 
-              <div className="flex flex-wrap gap-2">
-                <Button disabled={saving} onClick={saveTicket}>
+              <div className="tickets-page__ticket-actions flex flex-wrap gap-2">
+                <Button className="tickets-page__ticket-save" disabled={saving} onClick={saveTicket}>
+                  {saving && <Loader2Icon className="tickets-page__ticket-save-spinner animate-spin" aria-hidden />}
                   {saving ? "Saving…" : "Save changes"}
                 </Button>
                 <Button asChild className="tickets-page__ticket-open-link" variant="outline">

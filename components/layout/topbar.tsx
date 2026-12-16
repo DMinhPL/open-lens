@@ -10,7 +10,7 @@ import { ProjectPicker } from "@/components/layout/project-picker";
 import { Menu } from "lucide-react";
 
 export function Topbar() {
-  const { loading } = useFilters();
+  const { refreshing } = useFilters();
   const { mode } = useMode();
   const { toggle } = useSidebar();
 
@@ -26,7 +26,7 @@ export function Topbar() {
           <Menu className="size-5" />
         </button>
         <div className="topbar__title min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {loading
+          {refreshing
             ? "Loading work packages…"
             : mode === "manager"
               ? "Project manager overview"

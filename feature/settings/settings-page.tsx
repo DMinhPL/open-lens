@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  DatabaseIcon,
+  FlaskConicalIcon,
+  IdCardIcon,
+  ImageIcon,
+  LogOutIcon,
+  PlugZapIcon,
+  SlidersHorizontalIcon,
+  WebhookIcon,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFilters, DEFAULT_PROJECT_KEY } from "@/core/filters-context";
@@ -24,14 +32,129 @@ import { useMakeSettings } from "@/core/workflow-instructions/use-make-settings"
 import { useAppDispatch, useAppSelector } from "@/core/store/hooks";
 import { clearUser, fetchCurrentUser } from "@/core/store/userSlice";
 import { toast } from "sonner";
+import { gsap, MOTION_OK, useGSAP } from "@/core/motion/gsap";
+import { cn } from "@/core/utils";
+import {
+  LabInstrument,
+  LabStation,
+  LabUplink,
+  type LabSignal,
+} from "@/feature/settings/components/lab-parts";
+
+/** Accent per sample tube, cycled through the user's projects. */
+const SAMPLE_COLORS = [
+  "#10b981",
+  "#38bdf8",
+  "#a855f7",
+  "#f59e0b",
+  "#ec4899",
+  "#6366f1",
+  "#14b8a6",
+  "#f97316",
+];
+
+function toInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+/**
+ * Power source as a breaker switch: a knob that slides between Dummy and Live. GSAP throws the
+ * knob with a little overshoot when the source changes.
+ */
+function PowerBreaker({
+  live,
+  canGoLive,
+  onSelect,
+}: Readonly<{
+  live: boolean;
+  canGoLive: boolean;
+  onSelect: (useDummyData: boolean) => void;
+}>) {
+  const scope = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia();
+      media.add(MOTION_OK, () => {
+        gsap.to(".lab-breaker__knob", {
+          xPercent: live ? 100 : 0,
+          duration: 0.55,
+          ease: "back.out(2.2)",
+        });
+      });
+      media.add("(prefers-reduced-motion: reduce)", () => {
+        gsap.set(".lab-breaker__knob", { xPercent: live ? 100 : 0 });
+      });
+      return () => media.revert();
+    },
+    { scope, dependencies: [live] },
+  );
+
+  return (
+    <div
+      ref={scope}
+      role="radiogroup"
+      aria-label="Data source"
+      className="lab-breaker relative grid w-full max-w-sm grid-cols-2 rounded-xl border bg-zinc-950/90 p-1"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "lab-breaker__knob absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg shadow-lg",
+          live
+            ? "bg-emerald-500/90 shadow-emerald-500/30"
+            : "bg-amber-500/90 shadow-amber-500/30",
+        )}
+      />
+      <button
+        type="button"
+        role="radio"
+        aria-checked={!live}
+        onClick={() => onSelect(true)}
+        className={cn(
+          "lab-breaker__option lab-breaker__option--dummy relative z-10 flex flex-col items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+          live ? "text-zinc-400 hover:text-zinc-200" : "text-zinc-950",
+        )}
+      >
+        <span className="lab-breaker__option-label">Dummy data</span>
+        <span className="lab-breaker__option-hint font-mono text-[9px] uppercase tracking-widest opacity-70">
+          Simulation
+        </span>
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={live}
+        disabled={!canGoLive}
+        onClick={() => onSelect(false)}
+        className={cn(
+          "lab-breaker__option lab-breaker__option--live relative z-10 flex flex-col items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+          live ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200",
+        )}
+      >
+        <span className="lab-breaker__option-label">Live OpenProject</span>
+        <span className="lab-breaker__option-hint font-mono text-[9px] uppercase tracking-widest opacity-70">
+          Mains
+        </span>
+      </button>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const router = useRouter();
   const { projects, refresh } = useFilters();
   const dispatch = useAppDispatch();
-  const { info: currentUser, infoStatus, projects: userProjects, projectsStatus, projectsError } = useAppSelector(
-    (state) => state.user,
-  );
+  const {
+    info: currentUser,
+    infoStatus,
+    projects: userProjects,
+    projectsStatus,
+    projectsError,
+  } = useAppSelector((state) => state.user);
   const { settings, refresh: refreshSettings } = useOpSettings();
   const wallpaper = useWallpaper();
   const [updateSettings] = useUpdateSettingsMutation();
@@ -43,7 +166,9 @@ export default function SettingsPage() {
   const [webhookUrlInput, setWebhookUrlInput] = useState("");
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [savingMakeSettings, setSavingMakeSettings] = useState(false);
-  const [webhookCheck, setWebhookCheck] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
+  const [webhookCheck, setWebhookCheck] = useState<
+    "idle" | "checking" | "valid" | "invalid"
+  >("idle");
 
   useEffect(() => {
     const stored = window.localStorage.getItem(DEFAULT_PROJECT_KEY);
@@ -55,9 +180,16 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (defaultProject === "all" || projects.length === 0) return;
-    if (projects.some((projectOption) => String(projectOption.id) === defaultProject)) return;
+    if (
+      projects.some(
+        (projectOption) => String(projectOption.id) === defaultProject,
+      )
+    )
+      return;
 
-    const legacyProject = projects.find((projectOption) => projectOption.name === defaultProject);
+    const legacyProject = projects.find(
+      (projectOption) => projectOption.name === defaultProject,
+    );
     const migratedProject = legacyProject ? String(legacyProject.id) : "all";
     window.localStorage.setItem(DEFAULT_PROJECT_KEY, migratedProject);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- migrates legacy name-based project values to IDs
@@ -73,8 +205,6 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs the controlled input once the saved webhook URL loads
     setWebhookUrlInput(make.webhookUrl);
   }, [make.webhookUrl]);
-
-
 
   async function handleSaveToken(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,8 +237,6 @@ export default function SettingsPage() {
     }
   }
 
-
-
   async function handleClearToken() {
     await fetch("/api/login", { method: "DELETE" });
     toast.success("Token cleared. Falling back to dummy data.");
@@ -118,9 +246,9 @@ export default function SettingsPage() {
     dispatch(fetchCurrentUser());
   }
 
-
-
-  async function handleSaveMakeSettings(e: React.SyntheticEvent<HTMLFormElement>) {
+  async function handleSaveMakeSettings(
+    e: React.SyntheticEvent<HTMLFormElement>,
+  ) {
     e.preventDefault();
     if (!webhookUrlInput || !apiKeyInput) {
       toast.error("Webhook URL and API key are required");
@@ -129,11 +257,13 @@ export default function SettingsPage() {
     setSavingMakeSettings(true);
     setWebhookCheck("checking");
     try {
-
       const res = await fetch("/api/workflow-instructions/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ webhookUrl: webhookUrlInput, apiKey: apiKeyInput }),
+        body: JSON.stringify({
+          webhookUrl: webhookUrlInput,
+          apiKey: apiKeyInput,
+        }),
       });
       const data = await res.json();
       if (res.ok && data.valid) {
@@ -143,14 +273,14 @@ export default function SettingsPage() {
         toast.success("Webhook URL verified. credentials saved");
       } else {
         setWebhookCheck("invalid");
-        toast.error("Webhook URL could not be verified — double-check it before generating tasks");
+        toast.error(
+          "Webhook URL could not be verified — double-check it before generating tasks",
+        );
       }
     } finally {
       setSavingMakeSettings(false);
     }
   }
-
-
 
   function handleClearMakeSettings() {
     make.clear();
@@ -160,17 +290,15 @@ export default function SettingsPage() {
     toast.success("Make.com credentials cleared");
   }
 
-
-
   async function handleToggleDummy(useDummyData: boolean) {
     await updateSettings({ useDummyData }).unwrap();
     refresh();
-    toast.success(useDummyData ? "Using dummy data" : "Using live OpenProject data");
+    toast.success(
+      useDummyData ? "Using dummy data" : "Using live OpenProject data",
+    );
   }
 
   const MAX_WALLPAPER_BYTES = 3 * 1024 * 1024;
-
-
 
   function handleWallpaperChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -193,14 +321,10 @@ export default function SettingsPage() {
     reader.readAsDataURL(file);
   }
 
-
-
   function handleClearWallpaper() {
     wallpaper.clear();
     toast.success("Background reset to default");
   }
-
-
 
   function handleDefaultProjectChange(value: string) {
     setDefaultProject(value);
@@ -208,15 +332,107 @@ export default function SettingsPage() {
     toast.success("Default project saved");
   }
 
+  const openProjectSignal: LabSignal = saving
+    ? "busy"
+    : settings?.hasCredentials
+      ? "ok"
+      : "off";
+  const dataSignal: LabSignal =
+    settings?.useDummyData || !settings?.hasCredentials ? "warn" : "ok";
+  const makeSignal: LabSignal =
+    webhookCheck === "checking" || savingMakeSettings
+      ? "busy"
+      : webhookCheck === "invalid"
+        ? "error"
+        : make.hasCredentials
+          ? "ok"
+          : "off";
+  const usingLive = Boolean(
+    settings?.hasCredentials && !settings?.useDummyData,
+  );
+
   return (
-    <div className="settings-page grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <div className="settings-page__primary flex flex-col gap-6">
-        <Card className="settings-page__account-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">Account</CardTitle>
-            <CardDescription>Your current OpenProject user and project memberships.</CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__account-content flex flex-col gap-4">
+    <LabRoom>
+      <header className="settings-page__header flex flex-wrap items-end justify-between gap-3">
+        <div className="settings-page__heading flex items-center gap-3">
+          <span className="settings-page__heading-icon grid size-10 place-items-center rounded-xl border bg-card/80 text-primary">
+            <FlaskConicalIcon className="size-5" aria-hidden />
+          </span>
+          <div className="settings-page__heading-text flex flex-col">
+            <h1 className="settings-page__title text-lg font-semibold">
+              OpenLens Lab
+            </h1>
+            <p className="settings-page__subtitle text-xs text-muted-foreground">
+              Instruments, uplinks and calibration for this workspace.
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="settings-page__exit"
+          onClick={() => router.push("/login")}
+        >
+          <LogOutIcon aria-hidden />
+          Exit to login screen
+        </Button>
+      </header>
+
+      {/* Instrument rack: the health of every connection at a glance. */}
+      <div className="settings-page__rack grid grid-cols-1 gap-3 md:grid-cols-3">
+        <LabInstrument
+          code="INS-01"
+          label="OpenProject uplink"
+          icon={<PlugZapIcon className="size-4" aria-hidden />}
+          signal={openProjectSignal}
+          reading={settings?.hasCredentials ? "Token saved" : "No token"}
+          detail={settings?.instanceUrl || "Connect an instance at STN-05"}
+        />
+        <LabInstrument
+          code="INS-02"
+          label="Power source"
+          icon={<DatabaseIcon className="size-4" aria-hidden />}
+          signal={dataSignal}
+          reading={usingLive ? "Live data" : "Dummy data"}
+          detail={
+            usingLive
+              ? "Reading your OpenProject instance"
+              : "Simulated tickets, nothing leaves the lab"
+          }
+        />
+        <LabInstrument
+          code="INS-03"
+          label="Make.com webhook"
+          icon={<WebhookIcon className="size-4" aria-hidden />}
+          signal={makeSignal}
+          reading={
+            webhookCheck === "checking"
+              ? "Verifying…"
+              : webhookCheck === "valid"
+                ? "Verified"
+                : webhookCheck === "invalid"
+                  ? "Unreachable"
+                  : make.hasCredentials
+                    ? "Credentials saved"
+                    : "Not configured"
+          }
+          detail={
+            make.hasCredentials
+              ? "Ready for meeting task generation"
+              : "Needed by Generate tasks from a meeting"
+          }
+        />
+      </div>
+
+      <div className="settings-page__benches grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div className="settings-page__bench flex flex-col gap-4">
+          <LabStation
+            code="STN-01"
+            title="Operator"
+            description="Your OpenProject identity and the projects you hold samples in."
+            icon={<IdCardIcon className="size-4" aria-hidden />}
+            className="settings-page__account-card"
+          >
             {infoStatus === "loading" && (
               <div className="settings-page__loading flex flex-col gap-2">
                 <Skeleton className="h-4 w-40" />
@@ -224,145 +440,216 @@ export default function SettingsPage() {
               </div>
             )}
             {infoStatus === "failed" && (
-              <p className="text-sm text-destructive">Could not load account information.</p>
+              <p className="settings-page__account-error text-sm text-destructive">
+                Could not load account information.
+              </p>
             )}
             {currentUser && (
-              <div className="settings-page__account-summary flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">{currentUser.name}</p>
-                  <p className="text-xs text-muted-foreground">
+              <div className="settings-page__id-card flex items-center gap-3 rounded-lg border bg-background/60 p-3">
+                <span className="settings-page__id-photo grid size-12 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-primary/80 to-primary/40 text-sm font-bold text-primary-foreground">
+                  {toInitials(currentUser.name)}
+                </span>
+                <div className="settings-page__id-text flex min-w-0 flex-1 flex-col">
+                  <span className="settings-page__id-name truncate text-sm font-semibold">
+                    {currentUser.name}
+                  </span>
+                  <span className="settings-page__id-email truncate text-xs text-muted-foreground">
                     {currentUser.email ?? currentUser.login}
-                  </p>
+                  </span>
                 </div>
-                {currentUser.admin && <Badge variant="secondary">admin</Badge>}
+                <span className="settings-page__id-clearance flex flex-col items-end">
+                  <span className="settings-page__id-clearance-label font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
+                    Clearance
+                  </span>
+                  <Badge
+                    variant={currentUser.admin ? "default" : "secondary"}
+                    className="settings-page__id-clearance-badge"
+                  >
+                    {currentUser.admin ? "Admin" : "Member"}
+                  </Badge>
+                </span>
               </div>
             )}
 
-            <div className="settings-page__members flex flex-col gap-2 border-t pt-4">
-              <p className="text-sm font-medium">Projects you belong to</p>
-              {projectsStatus === "loading" && <Skeleton className="h-4 w-24" />}
+            <div className="settings-page__members flex flex-col gap-2">
+              <div className="settings-page__members-head flex items-baseline justify-between">
+                <span className="settings-page__members-title text-xs font-semibold">
+                  Sample rack: projects you belong to
+                </span>
+                {projectsStatus === "succeeded" && userProjects && (
+                  <span className="settings-page__members-count font-mono text-lg font-bold">
+                    {userProjects.length}
+                  </span>
+                )}
+              </div>
+              {projectsStatus === "loading" && (
+                <Skeleton className="h-8 w-full" />
+              )}
               {projectsStatus === "failed" && (
-                <p className="text-sm text-destructive">{projectsError ?? "Could not load projects."}</p>
+                <p className="settings-page__members-error text-sm text-destructive">
+                  {projectsError ?? "Could not load projects."}
+                </p>
               )}
-              {projectsStatus === "succeeded" && userProjects && (
-                <>
-                  <p className="text-2xl font-bold">{userProjects.length}</p>
-                  {userProjects.length > 0 && (
-                    <div className="settings-page__member-list flex flex-wrap gap-2">
-                      {userProjects.map((p) => (
-                        <Badge key={p.id} variant="outline">
-                          {p.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
+              {projectsStatus === "succeeded" &&
+                userProjects &&
+                userProjects.length > 0 && (
+                  <ul className="settings-page__member-list grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
+                    {userProjects.map((p, index) => {
+                      const color = SAMPLE_COLORS[index % SAMPLE_COLORS.length];
+                      return (
+                        <li
+                          key={p.id}
+                          className="settings-page__sample relative flex items-center gap-2 overflow-hidden rounded-full border bg-background/60 py-1 pl-1 pr-3"
+                        >
+                          <span
+                            aria-hidden
+                            className="settings-page__sample-fill absolute inset-0 origin-left"
+                            style={{ backgroundColor: `${color}22` }}
+                          />
+                          <span
+                            aria-hidden
+                            className="settings-page__sample-cap relative size-4 shrink-0 rounded-full border-2"
+                            style={{
+                              borderColor: color,
+                              backgroundColor: `${color}55`,
+                            }}
+                          />
+                          <span
+                            className="settings-page__sample-name relative truncate text-xs font-medium"
+                            title={p.name}
+                          >
+                            {p.name}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
             </div>
-          </CardContent>
-        </Card>
+          </LabStation>
 
-        {/* Data source  */}
-        <Card className="settings-page__data-source-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">Data source</CardTitle>
-            <CardDescription>Toggle between dummy data and your live OpenProject instance.</CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__data-source-content flex items-center gap-3">
-            <Button
-              variant={settings?.useDummyData ? "default" : "outline"}
-              onClick={() => handleToggleDummy(true)}
-            >
-              Dummy data
-            </Button>
-            <Button
-              variant={!settings?.useDummyData ? "default" : "outline"}
-              onClick={() => handleToggleDummy(false)}
-              disabled={!settings?.hasCredentials}
-            >
-              Live OpenProject data
-            </Button>
-          </CardContent>
-          {!settings?.hasCredentials && (
-            <CardFooter>
-              <p className="text-xs text-muted-foreground">Save an API token above to enable live data.</p>
-            </CardFooter>
-          )}
-        </Card>
-
-        <Card className="settings-page__default-project-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">Default project</CardTitle>
-            <CardDescription>Pre-select a project when the app loads.</CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__default-project-content">
-            <Select value={defaultProject} onValueChange={handleDefaultProjectChange}>
-              <SelectTrigger className="w-64">
-                <SelectValue placeholder="All projects" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All projects</SelectItem>
-                {projects.map((projectOption) => (
-                  <SelectItem key={projectOption.id} value={String(projectOption.id)}>
-                    {projectOption.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </CardContent>
-        </Card>
-
-        <Card className="settings-page__background-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">Background</CardTitle>
-            <CardDescription>
-              Wallpaper for the liquid-glass theme. Stored in this browser only — pick an
-              image under 3MB.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__background-content flex flex-col gap-3">
-            {wallpaper.dataUrl && (
-              // eslint-disable-next-line @next/next/no-img-element -- user-uploaded data URL, not a static asset
-              <img
-                src={wallpaper.dataUrl}
-                alt="Current background"
-                className="h-32 w-full rounded-md border object-cover"
-              />
+          <LabStation
+            code="STN-02"
+            title="Power source"
+            description="Run the lab on simulated tickets, or on live data from your OpenProject instance."
+            icon={<DatabaseIcon className="size-4" aria-hidden />}
+            signal={dataSignal}
+            className="settings-page__data-source-card"
+          >
+            <PowerBreaker
+              live={usingLive}
+              canGoLive={Boolean(settings?.hasCredentials)}
+              onSelect={handleToggleDummy}
+            />
+            {!settings?.hasCredentials && (
+              <p className="settings-page__data-source-hint text-xs text-muted-foreground">
+                Save an API token at STN-05 to switch to live data.
+              </p>
             )}
-            <div className="settings-page__background-actions flex gap-2">
-              <Input type="file" accept="image/*" onChange={handleWallpaperChange} className="max-w-64" />
-              {wallpaper.hasCustom && (
-                <Button type="button" variant="outline" onClick={handleClearWallpaper}>
-                  Reset to default
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+          </LabStation>
 
-        <Button variant="ghost" className="w-fit" onClick={() => router.push("/login")}>
-          Go to login screen
-        </Button>
-      </div>
+          <div className="settings-page__bench-pair grid grid-cols-1 gap-4 md:grid-cols-2">
+            <LabStation
+              code="STN-03"
+              title="Calibration"
+              description="The project pre-selected when the app loads."
+              icon={<SlidersHorizontalIcon className="size-4" aria-hidden />}
+              className="settings-page__default-project-card"
+            >
+              <Select
+                value={defaultProject}
+                onValueChange={handleDefaultProjectChange}
+              >
+                <SelectTrigger
+                  className="settings-page__default-project-trigger w-full"
+                  aria-label="Default project"
+                >
+                  <SelectValue placeholder="All projects" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All projects</SelectItem>
+                  {projects.map((projectOption) => (
+                    <SelectItem
+                      key={projectOption.id}
+                      value={String(projectOption.id)}
+                    >
+                      {projectOption.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </LabStation>
 
-      <div className="settings-page__secondary flex flex-col gap-6">
-        {/* Open Project connection  */}
-        <Card className="settings-page__openproject-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">OpenProject connection</CardTitle>
-            <CardDescription>
-              {settings?.hasCredentials ? (
-                <span className="flex items-center gap-2">
-                  Connected to {settings.instanceUrl} <Badge variant="secondary">token saved</Badge>
+            <LabStation
+              code="STN-04"
+              title="Environment"
+              description="Wallpaper for the glass theme, kept in this browser only. Under 3MB."
+              icon={<ImageIcon className="size-4" aria-hidden />}
+              className="settings-page__background-card"
+            >
+              <div className="settings-page__viewport relative h-24 overflow-hidden rounded-lg border bg-zinc-950">
+                {wallpaper.dataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- user-uploaded data URL, not a static asset
+                  <img
+                    src={wallpaper.dataUrl}
+                    alt="Current background"
+                    className="settings-page__viewport-image size-full object-cover"
+                  />
+                ) : (
+                  <span className="settings-page__viewport-empty grid size-full place-items-center font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                    Default environment
+                  </span>
+                )}
+                <span
+                  aria-hidden
+                  className="settings-page__viewport-scanlines pointer-events-none absolute inset-0"
+                />
+              </div>
+              <div className="settings-page__background-actions flex flex-wrap gap-2">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleWallpaperChange}
+                  className="settings-page__background-input min-w-0 flex-1"
+                />
+                {wallpaper.hasCustom && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="settings-page__background-reset"
+                    onClick={handleClearWallpaper}
+                  >
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </LabStation>
+          </div>
+        </div>
+
+        <div className="settings-page__uplinks flex flex-col gap-4">
+          <LabStation
+            code="STN-05"
+            title="OpenProject uplink"
+            description={
+              settings?.hasCredentials ? (
+                <span className="settings-page__uplink-target">
+                  Connected to {settings.instanceUrl}
                 </span>
               ) : (
-                "No credentials saved — using dummy data."
-              )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__connection-content">
-            <form className="settings-page__connection-form flex flex-col gap-4" onSubmit={handleSaveToken}>
-              <div className="settings-page__field flex flex-col gap-2">
+                "No credentials saved: the lab runs on dummy data."
+              )
+            }
+            icon={<PlugZapIcon className="size-4" aria-hidden />}
+            signal={openProjectSignal}
+            className="settings-page__openproject-card"
+          >
+            <LabUplink service="OpenProject" signal={openProjectSignal} />
+            <form
+              className="settings-page__connection-form flex flex-col gap-3"
+              onSubmit={handleSaveToken}
+            >
+              <div className="settings-page__field flex flex-col gap-1.5">
                 <Label htmlFor="instanceUrl">Instance URL</Label>
                 <Input
                   id="instanceUrl"
@@ -371,7 +658,7 @@ export default function SettingsPage() {
                   onChange={(e) => setInstanceUrl(e.target.value)}
                 />
               </div>
-              <div className="settings-page__field flex flex-col gap-2">
+              <div className="settings-page__field flex flex-col gap-1.5">
                 <Label htmlFor="apiToken">API token</Label>
                 <Input
                   id="apiToken"
@@ -382,43 +669,45 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="settings-page__form-actions flex gap-2">
-                <Button type="submit" disabled={saving}>
-                  {saving ? "Saving…" : "Save token"}
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="settings-page__save-token"
+                >
+                  {saving ? "Establishing link…" : "Save token"}
                 </Button>
                 {settings?.hasCredentials && (
-                  <Button type="button" variant="outline" onClick={handleClearToken}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="settings-page__clear-token"
+                    onClick={handleClearToken}
+                  >
                     Clear token
                   </Button>
                 )}
               </div>
             </form>
-          </CardContent>
-        </Card>
+          </LabStation>
 
-        {/* Make Connection Settings  */}
-        <Card className="settings-page__make-card">
-          <CardHeader className="settings-page__section-header">
-            <CardTitle className="text-sm font-medium">Make.com connection</CardTitle>
-            <CardDescription>
-              {make.hasCredentials ? (
-                <span className="flex items-center gap-2">
-                  Webhook configured <Badge variant="secondary">credentials saved</Badge>
-                  {webhookCheck === "checking" && <Badge variant="outline">verifying…</Badge>}
-                  {webhookCheck === "valid" && (
-                    <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-600">
-                      webhook verified
-                    </Badge>
-                  )}
-                  {webhookCheck === "invalid" && <Badge variant="destructive">webhook unreachable</Badge>}
-                </span>
-              ) : (
-                "No credentials saved — required to use the Generate tasks from a meeting page."
-              )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="settings-page__connection-content">
-            <form className="settings-page__connection-form flex flex-col gap-4" onSubmit={handleSaveMakeSettings}>
-              <div className="settings-page__field flex flex-col gap-2">
+          <LabStation
+            code="STN-06"
+            title="Make.com uplink"
+            description={
+              make.hasCredentials
+                ? "Webhook configured for generating tasks from meetings."
+                : "No credentials saved: needed by Generate tasks from a meeting."
+            }
+            icon={<WebhookIcon className="size-4" aria-hidden />}
+            signal={makeSignal}
+            className="settings-page__make-card"
+          >
+            <LabUplink service="Make.com" signal={makeSignal} />
+            <form
+              className="settings-page__connection-form flex flex-col gap-3"
+              onSubmit={handleSaveMakeSettings}
+            >
+              <div className="settings-page__field flex flex-col gap-1.5">
                 <Label htmlFor="makeWebhookUrl">Webhook URL</Label>
                 <Input
                   id="makeWebhookUrl"
@@ -427,7 +716,7 @@ export default function SettingsPage() {
                   onChange={(e) => setWebhookUrlInput(e.target.value)}
                 />
               </div>
-              <div className="settings-page__field flex flex-col gap-2">
+              <div className="settings-page__field flex flex-col gap-1.5">
                 <Label htmlFor="makeApiKey">Make Webhook API key</Label>
                 <Input
                   id="makeApiKey"
@@ -438,19 +727,111 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="settings-page__form-actions flex gap-2">
-                <Button type="submit" disabled={savingMakeSettings}>
-                  {savingMakeSettings ? "Saving & verifying…" : "Save credentials"}
+                <Button
+                  type="submit"
+                  disabled={savingMakeSettings}
+                  className="settings-page__save-make"
+                >
+                  {savingMakeSettings
+                    ? "Saving & verifying…"
+                    : "Save credentials"}
                 </Button>
                 {make.hasCredentials && (
-                  <Button type="button" variant="outline" onClick={handleClearMakeSettings}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="settings-page__clear-make"
+                    onClick={handleClearMakeSettings}
+                  >
                     Clear credentials
                   </Button>
                 )}
               </div>
             </form>
-          </CardContent>
-        </Card>
+          </LabStation>
+        </div>
       </div>
+    </LabRoom>
+  );
+}
+
+/** The lab floor: grid-paper backdrop, and the power-on sequence for instruments and stations. */
+function LabRoom({ children }: Readonly<{ children: React.ReactNode }>) {
+  const scope = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia();
+      media.add(MOTION_OK, () => {
+        const boot = gsap.timeline({ defaults: { ease: "power2.out" } });
+        boot
+          .from(".settings-page__header", {
+            y: -12,
+            opacity: 0,
+            duration: 0.4,
+            clearProps: "transform,opacity",
+          })
+          .from(
+            ".lab-instrument",
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.45,
+              stagger: 0.08,
+              clearProps: "transform,opacity",
+            },
+            "-=0.15",
+          )
+          .from(
+            ".lab-station",
+            {
+              y: 24,
+              opacity: 0,
+              duration: 0.5,
+              stagger: 0.07,
+              clearProps: "transform,opacity",
+            },
+            "-=0.2",
+          )
+          .from(
+            ".lab-station__bracket",
+            {
+              scale: 0,
+              duration: 0.3,
+              stagger: 0.01,
+              ease: "back.out(3)",
+              clearProps: "transform",
+            },
+            "-=0.4",
+          )
+          // Sample tubes fill with their colour, one after another.
+          .from(
+            ".settings-page__sample-fill",
+            {
+              scaleX: 0,
+              duration: 0.6,
+              stagger: 0.05,
+              ease: "power1.inOut",
+              clearProps: "transform",
+            },
+            "-=0.3",
+          );
+      });
+      return () => media.revert();
+    },
+    { scope },
+  );
+
+  return (
+    <div
+      ref={scope}
+      className="settings-page lab-room relative flex flex-col gap-4"
+    >
+      <span
+        aria-hidden
+        className="lab-room__grid pointer-events-none absolute -inset-4 -z-10 rounded-2xl"
+      />
+      {children}
     </div>
   );
 }

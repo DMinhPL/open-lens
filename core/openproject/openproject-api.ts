@@ -61,8 +61,8 @@ function projectCollectionPageUrl(path: string, filters: WorkPackageFilter[], of
 }
 
 /**
- * Fetches every page for project-scoped collections, without changing legacy collection
- * behavior. Fetches page 1 to learn the total count, then fires every remaining page in
+ * Fetches every page of a filtered collection (one project's work packages or memberships, or the
+ * current user's assigned work packages). Not for unfiltered calls: those span the whole instance. Fetches page 1 to learn the total count, then fires every remaining page in
  * parallel instead of awaiting them one at a time — for a large project, that turns N
  * sequential OpenProject round-trips into effectively one round-trip's worth of latency.
  */
@@ -281,10 +281,14 @@ export async function fetchWorkPackages(instanceUrl: string, apiToken: string): 
   return fetchWorkPackagesCollection(instanceUrl, apiToken);
 }
 
-/** Fetches work packages assigned to the currently authenticated user. */
+/**
+ * Fetches every work package assigned to the currently authenticated user, across all pages.
+ * One page is not enough: OpenProject sorts by id ascending by default and the assignee filter keeps
+ * closed tickets, so a single 200-item page held the user's oldest tickets and dropped the newest.
+ */
 export async function fetchWorkPackagesForCurrentUser(instanceUrl: string, apiToken: string): Promise<WorkPackage[]> {
   const currentUser = await openProjectGet<RawOpenProjectUser>(instanceUrl, apiToken, "/api/v3/users/me");
-  return fetchWorkPackagesCollection(instanceUrl, apiToken, [
+  const raw = await fetchProjectCollection<RawOpenProjectWorkPackage>(instanceUrl, apiToken, "/api/v3/work_packages", [
     {
       assignee: {
         operator: "=",
@@ -292,6 +296,7 @@ export async function fetchWorkPackagesForCurrentUser(instanceUrl: string, apiTo
       },
     },
   ]);
+  return raw.map(mapWorkPackage);
 }
 
 /** Fetches every visible work package in one project, regardless of assignee. */
