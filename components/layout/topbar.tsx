@@ -33,20 +33,20 @@ export function Topbar() {
               : "Personal work monitoring"}
         </div>
         <div className="topbar__mobile-mode md:hidden">
-          <ThemeToggle />
+          <ThemeToggle variant="switch" />
         </div>
       </div>
-      <div className="topbar__controls flex min-w-0 items-center gap-2 md:gap-3">
+      <div className="topbar__controls topbar__console flex min-w-0 items-center gap-2 md:gap-2">
         <div className="topbar__project-select shrink-0">
           <ModeToggle />
         </div>
         {/* Project Selector:  */}
-        <ProjectPicker className="topbar__project-trigger min-w-0 flex-1 md:w-44 md:flex-none" />
+        <ProjectPicker className="topbar__project-trigger min-w-0 flex-1 md:h-8 md:w-44 md:flex-none" />
         {/* Date Range Selector:  */}
-        <DateRangePicker className="topbar__date-range-trigger min-w-0 flex-1 md:w-auto md:flex-none" />
+        <DateRangePicker className="topbar__date-range-trigger min-w-0 flex-1 md:h-8 md:w-auto md:flex-none" />
 
         <div className="topbar__mode hidden md:block">
-          <ThemeToggle />
+          <ThemeToggle variant="switch" />
         </div>
       </div>
     </header>

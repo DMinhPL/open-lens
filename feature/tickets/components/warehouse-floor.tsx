@@ -12,6 +12,7 @@ import type { OpenProjectStatus, WorkPackage } from "@/core/domain/types";
 import { getReleaseDevUrgency } from "@/core/domain/work-package-filters";
 import { gsap, MOTION_OK, useGSAP } from "@/core/motion/gsap";
 import { cn } from "@/core/utils";
+import { DeveloperDesk } from "@/feature/tickets/components/developer-desk";
 import { PackageBox, type BoxDensity } from "@/feature/tickets/components/package-box";
 import { PackageCard } from "@/feature/tickets/components/package-card";
 import { PackageManifest } from "@/feature/tickets/components/package-manifest";
@@ -166,11 +167,20 @@ const ZonePlot = memo(function ZonePlot({ zone, packages, density, activeId, onO
             {zone.hint}
           </p>
         </div>
-        <div className="warehouse-zone__stock ml-auto flex items-center gap-2">
+        {/* shrink-0: the title truncates first; the stock readout must never squeeze or wrap. */}
+        <div className="warehouse-zone__stock ml-auto flex shrink-0 items-center gap-2">
           {late > 0 && (
-            <span className="warehouse-zone__late flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-[0_0_10px_rgb(220_38_38/0.6)] motion-safe:animate-pulse">
+            <span
+              title={`${late} late shipment${late === 1 ? "" : "s"}`}
+              className="warehouse-zone__late flex h-5 items-center gap-0.5 whitespace-nowrap rounded-full bg-red-600 pl-1.5 pr-2 text-[11px] font-bold tabular-nums text-white shadow-[0_0_10px_rgb(220_38_38/0.6)] motion-safe:animate-pulse"
+            >
               <SirenIcon aria-hidden className="warehouse-zone__late-icon size-3" />
-              {late} late
+              <span aria-hidden className="warehouse-zone__late-count">
+                {late}
+              </span>
+              <span className="warehouse-zone__late-label sr-only">
+                {late} late shipment{late === 1 ? "" : "s"}
+              </span>
             </span>
           )}
           <AnimatedNumber value={packages.length} className="warehouse-zone__count text-xl font-bold leading-none" />
@@ -228,6 +238,13 @@ const ZonePlot = memo(function ZonePlot({ zone, packages, density, activeId, onO
           ))
         )}
       </div>
+
+      {/* The Packing floor is where tickets are worked on: a developer is at the bench. */}
+      {zone.group === "inProgress" && (
+        <div className="warehouse-zone__workstation pointer-events-none flex shrink-0 justify-end px-3 pb-2">
+          <DeveloperDesk workInProgress={packages.length} className="warehouse-zone__developer h-auto w-full max-w-[20rem]" />
+        </div>
+      )}
     </section>
   );
 });
