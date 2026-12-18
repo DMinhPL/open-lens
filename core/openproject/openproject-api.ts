@@ -105,6 +105,10 @@ interface RawOpenProjectWorkPackage {
   customField25?: string | null;
   derivedDueDate?: string | null;
   spentTime?: string | null;
+  estimatedTime?: string | null;
+  remainingTime?: string | null;
+  derivedEstimatedTime?: string | null;
+  derivedRemainingTime?: string | null;
   _links: {
     type?: { title?: string };
     status?: { title?: string };
@@ -215,6 +219,10 @@ export function mapWorkPackage(raw: RawOpenProjectWorkPackage): WorkPackage {
     customField25: raw.customField25 ?? '',
     percentDone: raw.percentageDone ?? 0,
     spentHours: durationToHours(raw.spentTime),
+    estimatedHours: durationToHours(raw.estimatedTime),
+    remainingHours: durationToHours(raw.remainingTime),
+    derivedEstimatedHours: durationToHours(raw.derivedEstimatedTime),
+    derivedRemainingHours: durationToHours(raw.derivedRemainingTime),
   };
 }
 

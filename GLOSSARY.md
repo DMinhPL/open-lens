@@ -23,6 +23,12 @@ The Manager-mode `/pm/daily` snapshot of date-exact creation/deadline KPIs and c
 **Remaining mapped work**:
 All visible work types in open, pending, in-progress, or review status groups; cancelled and completed work are excluded.
 
+**All-type remaining**:
+The `/workload` population of Task, Bug, and User Story tickets in open, pending, in-progress, or QC/review groups. Other work types and unmapped statuses are reported separately with ticket drill-downs.
+
+**WIP per member**:
+The `/workload` breakdown of the P2-02 WIP definition (started, unfinished, not cancelled, Task/Bug only) by current assignee, with Unassigned, start-not-observed, and User Story-not-covered reported explicitly.
+
 **Completion date**:
 The first verified status-history transition into the completed set (Done, Developed, Confirmed or Closed). If history is unavailable, a fallback is labelled estimated.
 
@@ -64,6 +70,18 @@ A ticket transitioning out of a completed status into a non-completed, non-cance
 
 **Net backlog movement**:
 The change in unfinished CFD-band count between the start and end of a weekly bucket or selected range. Unfinished includes Backlog, Pending, In Progress, QC, and explicitly reported unknown stages.
+
+**Committed vs planned backlog**:
+For unassigned unfinished P3-01 work, Committed has an effective deadline or has started (In Progress or QC). Planned backlog has no effective deadline and remains in Backlog. Pending work without a deadline is retained in the explicit Other unassigned bucket.
+
+**Estimate coverage**:
+Known estimated items divided by eligible unfinished leaf items, reported as a count and percentage. A zero-coverage result is unavailable, not zero.
+
+**Remaining effort (proxy)**:
+An explicit remaining effort is preferred. When absent, estimate minus spent is a proxy only when spent is below estimate; an exhausted estimate is unknown, and items without an estimate are unavailable.
+
+**Capacity load**:
+The future pure calculation is remaining hours divided by available hours. The workload UI currently reports unavailable because no capacity source is approved; overload risk is represented by counts and aging.
 
 **Pending duration**:
 The summed, range-clipped residence time a Task or Bug spends in the Pending CFD stage across repeat visits. It is labelled “Time in Pending — not a blocker signal”; it does not infer blocking or cause.

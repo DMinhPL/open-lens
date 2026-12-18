@@ -271,7 +271,7 @@ export default function PmPage() {
       </section>
 
       <section className="pm-page__member-breakdown" aria-label="Team breakdown">
-        <MemberBreakdownTable members={report?.memberStats ?? []} loading={loading} />
+        <MemberBreakdownTable members={report?.memberStats ?? []} loading={loading} asOf={report?.generatedAt} />
       </section>
     </div>
   );

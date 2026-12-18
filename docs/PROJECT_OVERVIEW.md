@@ -45,7 +45,7 @@ The mode is switched in the top bar and remembered in the browser (`localStorage
 | **Tickets** | `/tickets` | Paged, filterable ticket table (status, type, search). Rows are highlighted when the Release Dev Date is near or past. Some fields can be edited inline and are saved back to OpenProject. |
 | **Gantt** | `/gantt` | Timeline of ticket durations, filterable by status and type; in progress / completed / overdue at a glance. |
 | **Hierarchy** | `/hierarchy` | Parent → child ticket tree drawn as a graph (React Flow + dagre). Parents outside the current filter appear as dashed "external" nodes. |
-| **Workload** | `/workload` | "Team workload": open Task and Bug work per assignee, priority or project. Clicking a bar segment lists the exact tickets behind it. |
+| **Workload** | `/workload` | Team workload plus all-type remaining work (Task, Bug and User Story, with Other and unmapped-status buckets), WIP per member, aging/overdue per member with an as-of timestamp, priority load, unassigned Committed vs Planned backlog, estimate coverage/remaining-effort proxy rules, and an explicitly unavailable capacity card when no capacity source is approved. Clicking a segment lists the exact tickets behind it. Dummy mode labels history-dependent values unavailable. |
 | **Projects** | `/projects` | The OpenProject projects the user belongs to, each linking to OpenProject. |
 | **Meeting → Tasks** | `/workflow-instructions` | Upload a meeting transcript; a Make.com scenario generates tickets and sends them back for review and editing. |
 | **Settings** | `/settings` | Account, data source (live vs dummy data), default project, background wallpaper, OpenProject connection, Make.com connection. |
@@ -118,6 +118,7 @@ Any status not listed falls back to OpenProject's own `isClosed` flag: closed �
 | **Burnup & Cumulative Flow** | Built from one daily snapshot per day of the range using OpenProject status history. Burnup "completed" equals CFD Done for every day; total equals all bands. Missing history is shown as unknown/coverage, never fabricated. | `core/domain/flow.ts` |
 | **Reporting time** | Calendar-day boundaries and date-only deadlines use `Asia/Ho_Chi_Minh`; historical views are explicitly as-of snapshots. | `core/domain/local-time.ts` |
 | **Flow Analytics metrics** | `/pm/flow` covers Tasks and Bugs only. Lead time is creation → verified completion; Cycle time is first observed In Progress → final uninterrupted completed run. WIP is unfinished CFD-band work; aging flags use 7/14 calendar-day defaults. Time in status sums repeat stage visits; weekly flow reports inflow, outflow, reopened and cancelled separately. Net backlog movement is reconciled against those events and warns when data realities differ. “Time in Pending” describes waiting residence and is not a blocker measure. | `core/domain/flow-report.ts` |
+| **Workload report metrics** | `/workload` reports all-type remaining alongside the legacy Task/Bug development workload. WIP is Task/Bug-only unfinished CFD-band work and includes Unassigned, start-not-observed and User Story-not-covered counts. Aging and overdue are per current assignee as of the report timestamp; priority load is unfinished work by priority, type and deadline bucket. Unassigned work is split into Committed, Planned backlog and Other using the glossary rules. Estimate coverage is eligible leaf items with a known estimate; remaining effort uses explicit remaining hours or estimate-minus-spent only when spent is below estimate. Capacity is unavailable until an approved capacity source exists. | `core/domain/workload-report.ts`, `app/api/openproject/workload-report-stream/route.ts` |
 | **History cache** | Activity history is cached per OpenProject instance, user-token scope, ticket and current `updatedAt`, preventing permission contexts from sharing evidence. | `core/openproject/status-history-cache.ts` |
 
 ## 6. Glossary (quick)
@@ -222,6 +223,7 @@ open-lens/
 | `/api/openproject/stats` | GET | Dashboard statistics |
 | `/api/openproject/pm-report` | GET | Team Overview report (single JSON response) |
 | `/api/openproject/pm-report-stream` | GET | Team Overview report, streamed (SSE) |
+| `/api/openproject/workload-report-stream` | GET | Workload report, streamed (SSE): all-type remaining, WIP/aging/overdue, priority, unassigned and estimate coverage |
 | `/api/workflow-instructions` | POST | Send a meeting transcript to Make.com |
 | `/api/workflow-instructions/verify` | POST | Test the Make.com webhook credentials |
 | `/api/workflow-instructions/callback` | POST / GET | Make.com posts generated tickets back; browser polls the job |

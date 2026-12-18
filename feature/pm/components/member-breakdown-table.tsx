@@ -11,6 +11,7 @@ import type { MemberTicketRef, MemberWorkloadStat } from "@/core/domain/types";
 interface MemberBreakdownTableProps {
   members: MemberWorkloadStat[];
   loading: boolean;
+  asOf?: string;
 }
 
 type CountKey = {
@@ -86,13 +87,14 @@ const COLUMN_COUNT = 1 + TYPE_COLUMNS.length + STATUS_COLUMNS.length + 2;
  * single-user Dashboard's "recent tickets" table, but one row per team member instead of one
  * row per ticket. The type columns and the status columns each add up to Total.
  */
-export function MemberBreakdownTable({ members, loading }: MemberBreakdownTableProps) {
+export function MemberBreakdownTable({ members, loading, asOf }: MemberBreakdownTableProps) {
   const [selection, setSelection] = useState<MemberTicketsSelection | null>(null);
 
   return (
     <div className="member-breakdown-table rounded-lg border">
       <div className="member-breakdown-table__header flex items-center gap-2 border-b px-4 py-3">
         <h2 className="member-breakdown-table__title text-sm font-medium">Team breakdown</h2>
+        {asOf ? <span className="text-xs text-muted-foreground">As of {new Date(asOf).toLocaleString()}</span> : null}
         <ChartHelpDialog
           title="Team breakdown"
           description="Every ticket in the project, counted once by type and once by status."

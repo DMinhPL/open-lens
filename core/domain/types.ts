@@ -31,6 +31,10 @@ export interface WorkPackage {
   customField25?: string; //yyyy-MM-dd, from OpenProject's `releaseDevDate`
   percentDone: number; // 0-100
   spentHours?: number; // total logged time in hours, from OpenProject's `spentTime` duration
+  estimatedHours?: number; // explicit estimate from OpenProject's `estimatedTime`
+  remainingHours?: number; // explicit remaining effort from OpenProject's `remainingTime`
+  derivedEstimatedHours?: number; // derived estimate, normally parent/child aggregate
+  derivedRemainingHours?: number; // derived remaining effort, normally parent/child aggregate
 }
 
 /** Inclusive calendar-day range selected in the top bar; both ends are yyyy-MM-dd, evaluated as UTC days. */
@@ -284,6 +288,26 @@ export interface MemberTicketRef {
   typeColumn: "task" | "bug" | "other";
   statusColumn: "open" | "pending" | "active" | "done" | "cancelled";
   overdue: boolean;
+}
+
+export interface WorkloadAgingMember {
+  key: string;
+  underSeven: number;
+  sevenToFourteen: number;
+  fourteenOrMore: number;
+  overdueCount: number;
+  agingTickets: MemberTicketRef[];
+  overdueTickets: MemberTicketRef[];
+}
+
+export type PriorityDeadlineBucket = "overdue" | "dueWithinSevenDays" | "later" | "noDeadline";
+
+export interface PriorityLoadRow {
+  priority: string;
+  type: string;
+  deadlineBucket: PriorityDeadlineBucket;
+  count: number;
+  tickets: MemberTicketRef[];
 }
 
 /** Project-wide totals backing the Project Manager mode's summary stat cards. */
