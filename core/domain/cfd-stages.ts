@@ -47,6 +47,11 @@ export const CFD_STAGES = [
 
 export type CfdStage = (typeof CFD_STAGES)[number]["key"];
 
+/** Stable ordering used to identify backward workflow moves. */
+export const cfdStageRank: Readonly<Record<CfdStage, number>> = Object.fromEntries(
+  CFD_STAGES.map((stage, index) => [stage.key, index]),
+) as Record<CfdStage, number>;
+
 export const CFD_EXCLUDED_STATUSES = ["Cancelled", "Rejected"] as const;
 
 export const CFD_STAGE_BY_STATUS: Record<string, CfdStage> = Object.fromEntries(

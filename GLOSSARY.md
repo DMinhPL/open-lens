@@ -62,6 +62,18 @@ Elapsed residence in a CFD stage, not active work. Repeat visits are summed and 
 **Inflow**:
 Task/Bug tickets created in a reporting bucket.
 
+**Bug inflow**:
+Distinct Bug tickets created in each half-open weekly bucket using the Asia/Ho_Chi_Minh reporting calendar. It is the Bug subset of Flow Analytics inflow; User Stories are not covered.
+
+**Bug backlog**:
+The current unfinished Bug population, excluding completed and cancelled/rejected statuses, grouped by OpenProject priority. A missing priority is reported explicitly as **No priority**.
+
+**Quality Analytics**:
+Manager-mode `/pm/quality`, covering Bug inflow and unfinished Bug backlog by priority. Cards identify their units, population and time window; unavailable metrics include a reason and are never shown as fabricated zeroes.
+
+**Unavailable metric reasons**:
+Use `unavailable — pending` when a Phase 4 metric is not built, and `unavailable — no data` when its required source or classification is absent (for example, no Bug-to-ticket link, Environment 0/88, or no rework-hour classification).
+
 **Outflow / throughput**:
 Distinct Task/Bug tickets whose resolved completion date falls in a reporting bucket.
 
@@ -82,6 +94,30 @@ An explicit remaining effort is preferred. When absent, estimate minus spent is 
 
 **Capacity load**:
 The future pure calculation is remaining hours divided by available hours. The workload UI currently reports unavailable because no capacity source is approved; overload risk is represented by counts and aging.
+
+**Bug resolution**:
+The final observed completion date for a Bug, resolved through the shared completion rule. Weekly resolved Bugs are the Bug subset of PM throughput.
+
+**Rework rate**:
+Distinct Task/Bug items with at least one backward CFD-stage move after a QC-stage entry, divided by the QC-entry cohort. It is a workflow return metric, not proof of a defect.
+
+**Rework frequency**:
+The number of workflow return events in the reporting range, with average events per returned item shown separately.
+
+**Workflow return**:
+A backward CFD-stage move among Backlog, Pending, In Progress, and QC, excluding Developed → In Reviewed and completed → Reopen transitions. The event actor is recorded separately from the current assignee.
+
+**First-pass acceptance / return**:
+The first QC decision after the first QC-stage entry. Pass means Task In Reviewed → Done or Bug Resolved → Confirmed (or another completed status); return means the first backward move off QC. Developed → In Reviewed is a re-check, not a decision.
+
+**Reopen rate**:
+Completed Task/Bug items whose first completion transition in the selected range is followed by a move to a non-completed, non-cancelled status within 14 days, divided by the mature completed cohort. Each completion is counted once; the 14-day window is configurable.
+
+**Immature cohort**:
+An item whose first QC entry or completion is too recent to observe its full decision or reopen window as of the report date. Immature items are excluded from the denominator and disclosed with a count.
+
+**Unavailable defect metric**:
+A confirmed defect rate, escaped defect rate, or rework effort ratio shown as unavailable when the required attribution/classification evidence is absent. Bug count divided by all tickets is not a defect rate; current evidence lacks Bug → originating ticket links, Environment values (0/88 Bugs), and rework-hour classification.
 
 **Pending duration**:
 The summed, range-clipped residence time a Task or Bug spends in the Pending CFD stage across repeat visits. It is labelled “Time in Pending — not a blocker signal”; it does not infer blocking or cause.

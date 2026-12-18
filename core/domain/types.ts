@@ -190,6 +190,105 @@ export interface FlowWeeklyBucket {
   tickets: { inflow: MemberTicketRef[]; outflow: MemberTicketRef[]; reopened: MemberTicketRef[]; cancelled: MemberTicketRef[] };
 }
 
+export interface QualityBugInflowBucket {
+  label: string;
+  date: string;
+  partial: boolean;
+  count: number;
+  tickets: MemberTicketRef[];
+}
+
+export interface QualityBugBacklogBucket {
+  key: string;
+  count: number;
+  tickets: MemberTicketRef[];
+}
+
+export interface QualityMetricSummary {
+  p50Days: number | null;
+  p85Days: number | null;
+  n: number;
+  excludedStartNotObserved: number;
+  lowConfidence: boolean;
+}
+
+export interface QualityResolvedBugBucket {
+  label: string;
+  date: string;
+  partial: boolean;
+  count: number;
+  tickets: MemberTicketRef[];
+}
+
+export interface QualityReturnEvent {
+  ticketId: number;
+  from: string;
+  to: string;
+  at: string;
+  actor?: import("@/core/domain/identity").PrincipalRef;
+  owner: string;
+}
+
+export interface QualityReworkItem extends MemberTicketRef {
+  returnEvents: QualityReturnEvent[];
+}
+
+export interface QualityReworkReport {
+  label: string;
+  cohortCount: number;
+  returnedItemCount: number;
+  ratePercent: number;
+  returnEventCount: number;
+  frequencyPerReturnedItem: number | null;
+  items: QualityReworkItem[];
+}
+
+export interface QualityDecisionSummary {
+  type: "Task" | "Bug" | "Total";
+  passCount: number;
+  returnCount: number;
+  decidedCount: number;
+  passRatePercent: number | null;
+  returnRatePercent: number | null;
+  noDecisionCount: number;
+  immatureCount: number;
+  passTickets: MemberTicketRef[];
+  returnTickets: MemberTicketRef[];
+  noDecisionTickets: MemberTicketRef[];
+  immatureTickets: MemberTicketRef[];
+}
+
+export interface QualityFirstPassReport {
+  byType: QualityDecisionSummary[];
+  diagnostics: string[];
+}
+
+export interface QualityReopenReport {
+  windowDays: number;
+  matureCount: number;
+  reopenedCount: number;
+  ratePercent: number | null;
+  immatureCount: number;
+  completedTickets: MemberTicketRef[];
+  reopenedTickets: MemberTicketRef[];
+  immatureTickets: MemberTicketRef[];
+}
+
+export interface QualityReport {
+  bugInflow: QualityBugInflowBucket[];
+  bugBacklog: QualityBugBacklogBucket[];
+  unfinishedBugCount: number;
+  resolvedBugInflow: QualityResolvedBugBucket[];
+  resolvedBugCount: number;
+  resolutionLeadTime: QualityMetricSummary;
+  cycleTime: QualityMetricSummary;
+  rework: QualityReworkReport;
+  firstPass: QualityFirstPassReport;
+  reopen: QualityReopenReport;
+  historyCoverage?: FlowHistoryCoverage;
+  generatedAt: string;
+}
+
 export interface WorkloadEntry {
   key: string; // assignee, priority, or project name
   count: number;

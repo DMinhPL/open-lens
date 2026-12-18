@@ -11,6 +11,10 @@ export const AGING_WARNING_DAYS = 7;
 export const AGING_CRITICAL_DAYS = 14;
 export const LOW_CONFIDENCE_SAMPLE_SIZE = 5;
 export const PERCENTILE_METHOD = "nearest-rank" as const;
+export const FLOW_WORK_PACKAGE_TYPES = ["Task", "Bug"] as const;
+export function isFlowWorkPackage(workPackage: WorkPackage): boolean {
+  return (FLOW_WORK_PACKAGE_TYPES as readonly string[]).includes(workPackage.type);
+}
 
 export interface FlowSegment { key: string; count: number; tickets: MemberTicketRef[]; }
 export interface FlowReport {

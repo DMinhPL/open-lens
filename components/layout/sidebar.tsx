@@ -49,6 +49,7 @@ const MEMBER_NAV_ITEMS = [
 const MANAGER_NAV_ITEMS = [
   { href: "/pm", label: "Team Overview", icon: Gauge },
   { href: "/pm/flow", label: "Flow Analytics", icon: GitBranch },
+  { href: "/pm/quality", label: "Quality Analytics", icon: Gauge },
   { href: "/pm/daily", label: "Daily Monitor", icon: CalendarDays },
   { href: "/workload", label: "Workload", icon: Users },
   { href: "/projects", label: "Projects", icon: FolderKanban },
