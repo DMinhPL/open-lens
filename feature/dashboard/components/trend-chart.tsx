@@ -7,13 +7,15 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { CHART_COLORS } from "@/core/colors/chart-theme";
 import type { TrendPoint } from "@/core/domain/types";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
 
 interface TrendChartProps {
   title: string;
   data: TrendPoint[];
+  coverage?: CoverageLabel;
 }
 
-export function TrendChart({ title, data }: TrendChartProps) {
+export function TrendChart({ title, data, coverage }: TrendChartProps) {
   const ink = useChartInk();
 
   const chartData = {
@@ -59,6 +61,7 @@ export function TrendChart({ title, data }: TrendChartProps) {
     <Card className="trend-chart">
       <CardHeader className="trend-chart__header">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardAction>
           <ChartHelpDialog
             title="Completion trend"
@@ -77,4 +80,8 @@ export function TrendChart({ title, data }: TrendChartProps) {
       </CardContent>
     </Card>
   );
+}
+
+function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
+  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

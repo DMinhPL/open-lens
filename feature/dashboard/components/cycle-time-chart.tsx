@@ -17,12 +17,16 @@ import { Button } from "@/components/ui/button";
 import { CHART_COLORS } from "@/core/colors/chart-theme";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { CycleTimePoint } from "@/core/domain/types";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
 import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
 
 interface CycleTimeChartProps {
   title: string;
   data: CycleTimePoint[];
+  coverage?: CoverageLabel;
+  metric?: "lead" | "cycle";
+  excludedCount?: number;
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
@@ -38,14 +42,19 @@ const FULL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
+export function CycleTimeChart({ title, data, coverage, metric = "lead", excludedCount = 0 }: CycleTimeChartProps) {
+  const metricLabel = metric === "lead" ? "Lead time" : "Cycle time";
   const ink = useChartInk();
   const { settings } = useOpSettings();
   const [selectedPoints, setSelectedPoints] = useState<CycleTimePoint[] | null>(null);
+  const percentile = (values: number[], p: number) => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] : null; };
+  const values = data.map((point) => point.cycleTimeDays);
+  const p50 = percentile(values, 0.5);
+  const p85 = percentile(values, 0.85);
   const chartData = {
     datasets: [
       {
-        label: "Cycle time",
+        label: metricLabel,
         data: data.map((point) => ({
           x: new Date(point.completedDate).getTime(),
           y: point.cycleTimeDays,
@@ -55,6 +64,10 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
         pointRadius: 4,
         pointHoverRadius: 6,
       },
+      ...(metric === "cycle" && data.length ? [
+        { label: `P50 (${p50}d)`, data: [{ x: new Date(data[0].completedDate).getTime(), y: p50! }, { x: new Date(data[data.length - 1].completedDate).getTime(), y: p50! }], borderColor: CHART_COLORS.aqua, borderDash: [5, 5], pointRadius: 0, showLine: true },
+        { label: `P85 (${p85}d)`, data: [{ x: new Date(data[0].completedDate).getTime(), y: p85! }, { x: new Date(data[data.length - 1].completedDate).getTime(), y: p85! }], borderColor: CHART_COLORS.orange, borderDash: [5, 5], pointRadius: 0, showLine: true },
+      ] : []),
     ],
   };
   const options: ChartOptions<"scatter"> = {
@@ -70,7 +83,7 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
       }
     },
     plugins: {
-      legend: { display: false },
+      legend: { display: metric === "cycle" },
       tooltip: {
         ...ink.tooltip,
         callbacks: {
@@ -109,18 +122,19 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
     <Card className="cycle-time-chart">
       <CardHeader className="cycle-time-chart__header">
         <CardTitle className="cycle-time-chart__title text-sm font-medium">{title}</CardTitle>
+        {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardDescription className="cycle-time-chart__description">
           Approximate: creation to close, not time-in-status.
         </CardDescription>
         <CardAction className="cycle-time-chart__help-action">
           <ChartHelpDialog
-            title="Task and Bug cycle time"
-            description="Plots each completed Task or Bug by completion date and approximate cycle time."
+            title={`Task and Bug ${metricLabel.toLowerCase()}`}
+            description={`Plots each completed Task or Bug by completion date and ${metricLabel.toLowerCase()}.`}
           >
             <div className="space-y-2 text-sm text-muted-foreground">
-              <p>Each point is one ticket. Higher points took more calendar days from creation to close.</p>
+              <p>Each point is one ticket. Higher points took more calendar days.</p>
               <p>Look for clusters and high outliers to understand typical delivery time and unusually slow work. Select a point to inspect its ticket details.</p>
-              <p className="rounded-md bg-muted p-3 text-xs">Approximate: this uses creation-to-close duration because structured time-in-status history is not available in bulk from OpenProject.</p>
+              <p className="rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time uses creation-to-close duration." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
             </div>
           </ChartHelpDialog>
         </CardAction>
@@ -134,6 +148,8 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
           </div>
         )}
       </CardContent>
+      {metric === "cycle" && data.length ? <p className="px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
+      {excludedCount > 0 ? <p className="px-6 pb-3 text-xs text-muted-foreground">{excludedCount} without observed start</p> : null}
 
       <Dialog open={selectedPoints !== null} onOpenChange={(open) => !open && setSelectedPoints(null)}>
         <DialogContent className="cycle-time-chart__ticket-dialog sm:max-w-lg">
@@ -143,9 +159,7 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
                 <DialogTitle className="cycle-time-chart__ticket-dialog-title">
                   {selectedPoints.length === 1 ? "Ticket detail" : `${selectedPoints.length} tickets at this point`}
                 </DialogTitle>
-                <DialogDescription className="cycle-time-chart__ticket-dialog-description">
-                  Approximate: creation to close, not time-in-status.
-                </DialogDescription>
+                <DialogDescription className="cycle-time-chart__ticket-dialog-description">{metricLabel}</DialogDescription>
               </DialogHeader>
               <div className="cycle-time-chart__ticket-list -mx-1 max-h-96 space-y-3 overflow-y-auto px-1">
                 {selectedPoints.map((point) => (
@@ -175,7 +189,7 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
                       <dd>{FULL_DATE_FORMATTER.format(new Date(point.createdAt))}</dd>
                       <dt className="text-muted-foreground">Completed</dt>
                       <dd>{FULL_DATE_FORMATTER.format(new Date(point.completedDate))}</dd>
-                      <dt className="text-muted-foreground">Cycle time</dt>
+                      <dt className="text-muted-foreground">{metricLabel}</dt>
                       <dd>{point.cycleTimeDays} days</dd>
                     </dl>
                   </div>
@@ -187,4 +201,8 @@ export function CycleTimeChart({ title, data }: CycleTimeChartProps) {
       </Dialog>
     </Card>
   );
+}
+
+function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
+  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

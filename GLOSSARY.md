@@ -10,3 +10,60 @@ _Avoid_: customField25, release date, due date
 
 **Workflow Stage**:
 A Cumulative Flow stage for Task and Bug work packages. The five stages are Backlog, Pending, In Progress, QC, and Done; their status mappings are defined in `core/domain/cfd-stages.ts`.
+
+**Principal / PrincipalRef**:
+A person reference identified by a stable OpenProject principal ID rather than by display name. `PrincipalRef` states are `known` (with ID, name, and href), `unassigned` (no assignee link), `unknown` (identity evidence is absent or unusable), and `forbidden` (the linked identity cannot be viewed with current credentials).
+
+**Reporting Context**:
+Typed metadata describing which instance and project a result covers, the visible population and its coverage, the Asia/Ho_Chi_Minh time basis, as-of moment and optional range, whether the population is a snapshot or event population, its provenance, and the mapping version.
+
+**Daily Monitor**:
+The Manager-mode `/pm/daily` snapshot of date-exact creation/deadline KPIs and current-status exceptions.
+
+**Remaining mapped work**:
+All visible work types in open, pending, in-progress, or review status groups; cancelled and completed work are excluded.
+
+**Completion date**:
+The first verified status-history transition into the completed set (Done, Developed, Confirmed or Closed). If history is unavailable, a fallback is labelled estimated.
+
+**Newly overdue**:
+Unfinished development work whose effective deadline crossed from not overdue on the prior local day to overdue on the selected local day, requiring historical evidence.
+
+**No status movement**:
+An unfinished started ticket with no verified workflow-stage movement during the observation period. This is an exception signal, not a productivity score.
+
+**History coverage**:
+The count and state of Task/Bug history evidence loaded for a report (complete, partial, empty, denied, failed or unavailable). Unknown history is not fabricated.
+**WIP (work in progress)**:
+The current count of unfinished Task/Bug work in the CFD bands (Backlog, Pending, In Progress, QC and explicitly reported unknown stage). WIP limits are not configured in Phase 2.
+**Aging**:
+Calendar time spent by current work in its CFD stage, or since the first observed start for work-item age. Flow warnings default to 7 days and critical flags to 14 days; unknown history is not shown as zero.
+**Lead time**:
+Calendar time from ticket creation to verified completion.
+
+**Cycle time**:
+Observed calendar time from the first In Progress transition to the final uninterrupted verified completion run. Tickets without both observations are excluded and counted.
+
+**Stage age**:
+Calendar elapsed time since the latest observed entry into the ticket's current CFD stage. Team defaults flag 7 days as warning and 14 days as critical; these are configurable, not universal.
+
+**Work item age**:
+Calendar elapsed time since the first observed In Progress transition. If that start was not observed, the value is unknown rather than zero.
+
+**Time in status**:
+Elapsed residence in a CFD stage, not active work. Repeat visits are summed and clipped to the selected Asia/Ho_Chi_Minh reporting range; P85 uses the nearest-rank percentile method.
+
+**Inflow**:
+Task/Bug tickets created in a reporting bucket.
+
+**Outflow / throughput**:
+Distinct Task/Bug tickets whose resolved completion date falls in a reporting bucket.
+
+**Reopened**:
+A ticket transitioning out of a completed status into a non-completed, non-cancelled status; event and distinct-ticket counts are reported separately.
+
+**Net backlog movement**:
+The change in unfinished CFD-band count between the start and end of a weekly bucket or selected range. Unfinished includes Backlog, Pending, In Progress, QC, and explicitly reported unknown stages.
+
+**Pending duration**:
+The summed, range-clipped residence time a Task or Bug spends in the Pending CFD stage across repeat visits. It is labelled “Time in Pending — not a blocker signal”; it does not infer blocking or cause.

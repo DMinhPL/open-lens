@@ -4,6 +4,7 @@ import {
   computeBurnup,
   computeCumulativeFlow,
   computeCycleTime,
+  computeLifecycleCycleTime,
   computeStatusBreakdown,
   computeTrend,
   computeTypeBreakdown,
@@ -14,10 +15,12 @@ import type {
   OpenProjectProjectMember,
   OpenProjectStatus,
   ProjectManagerReport,
+  HistoryCoverage,
   StatusHistoryById,
   WorkPackage,
 } from "@/core/domain/types";
 import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
+import { resolveCompletionDate } from "@/core/domain/completion";
 
 /** Builds the compact read model consumed by Project Manager mode. */
 export function computeProjectManagerReport(
@@ -26,7 +29,24 @@ export function computeProjectManagerReport(
   statuses: OpenProjectStatus[],
   range: DateRange,
   history: StatusHistoryById = new Map(),
+  historyCoverage?: HistoryCoverage,
 ): ProjectManagerReport {
+  const flowWorkPackages = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const loaded = flowWorkPackages.filter((wp) => history.has(wp.id)).length;
+  const total = flowWorkPackages.length;
+  const empty = historyCoverage?.empty ?? 0;
+  const denied = historyCoverage?.denied ?? 0;
+  const failed = historyCoverage?.failed ?? 0;
+  const aborted = historyCoverage?.aborted ?? 0;
+  // Denied/failed/aborted requests are not inserted into history, so they must be
+  // removed from the not-attempted remainder before exposing the partial count.
+  const notAttempted = Math.max(0, total - loaded - denied - failed - aborted);
+  const unsupported = historyCoverage
+    ? (loaded === 0 && denied === 0 && failed === 0 && aborted === 0 ? total : 0)
+    : (history.size === 0 && total > 0 ? total : 0);
+  const partial = notAttempted > 0 || denied > 0 || failed > 0 || aborted > 0;
+  const terminal = failed > 0 ? "error" : unsupported > 0 ? "unsupported" : partial ? "partial" : "complete";
+  const lifecycleCycleTime = computeLifecycleCycleTime(workPackages, range, history);
   return {
     overview: computeProjectOverview(workPackages, members, statuses),
     memberStats: computeMemberWorkload(workPackages, members, statuses).filter(
@@ -44,9 +64,28 @@ export function computeProjectManagerReport(
     trend: computeTrend(workPackages, range),
     burnup: computeBurnup(workPackages, range, history),
     cfd: computeCumulativeFlow(workPackages, range, history),
-    throughput: computeWeeklyThroughput(workPackages, range),
-    cycleTime: computeCycleTime(workPackages, range),
-    flowHistory: { loaded: history.size, total: workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug").length },
+    throughput: computeWeeklyThroughput(workPackages, range, history),
+    leadTime: computeCycleTime(workPackages, range, history),
+    cycleTime: lifecycleCycleTime.points,
+    cycleTimeExcludedCount: lifecycleCycleTime.excludedCount,
+    completionFallbackCount: workPackages.filter((wp) => isCompleted(wp) && resolveCompletionDate(wp, history).source === "fallback").length,
+    flowHistory: {
+      loaded,
+      total,
+      complete: Math.max(0, loaded - empty),
+      empty,
+      denied,
+      failed,
+      unsupported,
+      partial: notAttempted,
+      aborted,
+      terminal,
+    },
     generatedAt: new Date().toISOString(),
   };
+}
+
+function isCompleted(wp: WorkPackage): boolean {
+  const status = wp.statusLabel?.trim().toLowerCase();
+  return status === "done" || status === "developed" || status === "confirmed" || status === "closed";
 }

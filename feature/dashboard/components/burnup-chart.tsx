@@ -7,13 +7,15 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { CHART_COLORS } from "@/core/colors/chart-theme";
 import type { BurnupPoint } from "@/core/domain/types";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
 
 interface BurnupChartProps {
   title: string;
   data: BurnupPoint[];
+  coverage?: CoverageLabel;
 }
 
-export function BurnupChart({ title, data }: BurnupChartProps) {
+export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
   const ink = useChartInk();
   const scopeColor = CHART_COLORS.yellow;
 
@@ -74,6 +76,7 @@ export function BurnupChart({ title, data }: BurnupChartProps) {
     <Card className="burnup-chart">
       <CardHeader className="burnup-chart__header">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardAction>
           <ChartHelpDialog
             title="Task and Bug burnup"
@@ -96,4 +99,8 @@ export function BurnupChart({ title, data }: BurnupChartProps) {
       </CardContent>
     </Card>
   );
+}
+
+function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
+  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

@@ -18,11 +18,12 @@
  */
 import { parseDateRangeParams } from "@/core/domain/date-range";
 import { computeProjectManagerReport } from "@/core/domain/pm-report";
-import type { ProjectManagerReport, WorkPackage } from "@/core/domain/types";
+import type { HistoryCoverage, HistoryProgress, ProjectManagerReport, StatusHistoryById, WorkPackage } from "@/core/domain/types";
 import {
   getProjectMembers,
   getStatuses,
   getWorkPackagesForProjectChunked,
+  getStatusHistoryForWorkPackages,
 } from "@/core/openproject/openproject-client";
 import { createSseResponse, createThrottle, jsonError } from "@/core/streaming/sse";
 import type { StreamFrame } from "@/core/streaming/types";
@@ -44,13 +45,15 @@ export async function GET(request: Request) {
     return jsonError("from and to must be yyyy-MM-dd dates with from <= to");
   }
 
-  return createSseResponse<StreamFrame<ProjectManagerReport>>(request, async ({ send, signal }) => {
+  return createSseResponse<StreamFrame<ProjectManagerReport> & Partial<HistoryProgress>>(request, async ({ send, signal }) => {
     const [members, statuses] = await Promise.all([getProjectMembers(projectId), getStatuses()]);
 
     const accumulated: WorkPackage[] = [];
+    let history: StatusHistoryById = new Map();
+    let historyCoverage: HistoryCoverage | undefined;
     const shouldEmit = createThrottle(THROTTLE_MS);
 
-    const buildReport = () => computeProjectManagerReport(accumulated, members, statuses, range);
+    const buildReport = () => computeProjectManagerReport(accumulated, members, statuses, range, history, historyCoverage);
 
     await getWorkPackagesForProjectChunked(
       projectId,
@@ -60,6 +63,13 @@ export async function GET(request: Request) {
       },
       signal,
     );
+
+    const historyResult = await getStatusHistoryForWorkPackages(accumulated, statuses, signal, (progress) => {
+      historyCoverage = progress.coverage;
+      if (!signal.aborted) send({ ...progress, data: buildReport(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false });
+    });
+    history = historyResult.history;
+    historyCoverage = historyResult.coverage;
 
     // Always send a final, complete frame: the last page may have been skipped by the throttle.
     if (!signal.aborted) {

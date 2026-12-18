@@ -1,4 +1,5 @@
 import type { WorkPackage } from "@/core/domain/types";
+import { effectiveDeadline, localDateStart, startOfLocalDay } from "@/core/domain/local-time";
 
 export type DeadlineUrgency = "overdue" | "soon" | null;
 
@@ -22,11 +23,11 @@ export function getDeadlineUrgency(
 ): DeadlineUrgency {
   if (!dateValue || isDone) return null;
 
-  const deadline = new Date(`${dateValue}T00:00:00Z`);
-  if (Number.isNaN(deadline.getTime())) return null;
+  const deadline = localDateStart(dateValue);
+  if (!deadline || Number.isNaN(deadline.getTime())) return null;
 
-  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysUntil = Math.round((deadline.getTime() - todayUtc) / (1000 * 60 * 60 * 24));
+  const today = startOfLocalDay(now);
+  const daysUntil = Math.round((deadline.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
   if (daysUntil < 0) return "overdue";
   if (daysUntil <= warningDays) return "soon";
@@ -35,7 +36,7 @@ export function getDeadlineUrgency(
 
 /** Flags a ticket whose Release Dev date (customField25) is overdue or within the warning window, unless it's already done. */
 export function getReleaseDevUrgency(workPackage: WorkPackage, now = new Date()): DeadlineUrgency {
-  return getDeadlineUrgency(workPackage.customField25, workPackage.percentDone >= 100, RELEASE_DEV_WARNING_DAYS, now);
+  return getDeadlineUrgency(effectiveDeadline(workPackage), workPackage.percentDone >= 100, RELEASE_DEV_WARNING_DAYS, now);
 }
 
 export function getReleaseDevRowClassName(urgency: DeadlineUrgency) {

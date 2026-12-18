@@ -28,6 +28,7 @@ import {
   Workflow,
   Timer,
   Gauge,
+  CalendarDays,
   X,
   Cog,
   ChevronsLeft,
@@ -47,6 +48,8 @@ const MEMBER_NAV_ITEMS = [
 /** Project Manager mode's nav — team-wide pages only; single-user pages (Tickets/Gantt/...) don't apply here. */
 const MANAGER_NAV_ITEMS = [
   { href: "/pm", label: "Team Overview", icon: Gauge },
+  { href: "/pm/flow", label: "Flow Analytics", icon: GitBranch },
+  { href: "/pm/daily", label: "Daily Monitor", icon: CalendarDays },
   { href: "/workload", label: "Workload", icon: Users },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/settings", label: "Settings", icon: Settings },

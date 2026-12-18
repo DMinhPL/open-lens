@@ -18,39 +18,41 @@ import type {
 } from "@/core/domain/types";
 import { DUMMY_STATUS_NAMES } from "@/core/colors/status-colors";
 import { getDateRangeBounds, getTrendGranularity, isWithinDateRange } from "@/core/domain/date-range";
+import { addLocalDays, formatLocalDate, localDateLabel, startOfLocalDay } from "@/core/domain/local-time";
+import { isCompletedStatus, resolveCompletionDate } from "@/core/domain/completion";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 function startOfWeek(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getUTCDay();
+  const d = startOfLocalDay(date);
+  const day = new Date(d.getTime() + 7 * 60 * 60 * 1000).getUTCDay();
   const diff = (day + 6) % 7; // Monday as start of week
-  d.setUTCDate(d.getUTCDate() - diff);
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
+  return addLocalDays(d, -diff);
 }
 
 function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
+  return addLocalDays(date, days);
 }
 
 function startOfMonth(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  const local = formatLocalDate(date);
+  return new Date(`${local.slice(0, 8)}01T00:00:00+07:00`);
 }
 
 function addMonths(date: Date, months: number): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
+  const d = startOfMonth(date);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d;
 }
 
 function startOfQuarter(date: Date): Date {
-  const quarterMonth = Math.floor(date.getUTCMonth() / 3) * 3;
-  return new Date(Date.UTC(date.getUTCFullYear(), quarterMonth, 1));
+  const local = formatLocalDate(date);
+  const month = Number(local.slice(5, 7)) - 1;
+  return new Date(`${local.slice(0, 5)}${String(Math.floor(month / 3) * 3 + 1).padStart(2, "0")}-01T00:00:00+07:00`);
 }
 
 function addQuarters(date: Date, quarters: number): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + quarters * 3, 1));
+  return addMonths(date, quarters * 3);
 }
 
 
@@ -58,15 +60,14 @@ function addQuarters(date: Date, quarters: number): Date {
  * Determines if a work package is completed.
  * A work package is considered completed if:
  * - It has 100% progress and status is "done", OR
- * - Status is "done", "closed", or "developed"
+ * - Status is "done", "developed", "confirmed", or "closed"
  * @param {WorkPackage} wp - The work package to check
  * @returns {boolean} True if the work package is completed, false otherwise
  */
 import { computeFlowSnapshots } from "@/core/domain/flow";
 import type { StatusHistoryById } from "@/core/domain/types";
 export function isWorkPackageCompleted(wp: WorkPackage): boolean {
-  const statusLabel = wp.statusLabel?.trim().toLowerCase();
-  return (wp.percentDone === 100 && statusLabel === "done") || statusLabel === "done" || statusLabel === "developed";
+  return isCompletedStatus(wp.statusLabel);
 }
 
 /**
@@ -76,16 +77,16 @@ export function isWorkPackageCompleted(wp: WorkPackage): boolean {
  * @param {Date} end - End date (exclusive)
  * @returns {number} Count of completed work packages in the range
  */
-function closedInRange(workPackages: WorkPackage[], start: Date, end: Date): number {
+function closedInRange(workPackages: WorkPackage[], start: Date, end: Date, history: StatusHistoryById = new Map()): number {
   const res = workPackages.filter((wp) => {
-    const completedAt = new Date(wp.closedAt ?? wp.updatedAt);
+    const completedAt = new Date(resolveCompletionDate(wp, history).at);
     return completedAt >= start && completedAt < end && isWorkPackageCompleted(wp);
   });
   return res.length;
 }
 
-export function countCompletedSince(workPackages: WorkPackage[], since: Date): number {
-  return closedInRange(workPackages, since, new Date());
+export function countCompletedSince(workPackages: WorkPackage[], since: Date, history: StatusHistoryById = new Map()): number {
+  return closedInRange(workPackages, since, new Date(), history);
 }
 
 export function computeWeeklyTrend(workPackages: WorkPackage[], numWeeks = 12): TrendPoint[] {
@@ -97,7 +98,7 @@ export function computeWeeklyTrend(workPackages: WorkPackage[], numWeeks = 12): 
     const weekStart = addDays(currentWeekStart, -7 * i);
     const weekEnd = addDays(weekStart, 7);
     points.push({
-      label: `${weekStart.getUTCDate()}/${weekStart.getUTCMonth() + 1}`,
+      label: localDateLabel(weekStart),
       periodStart: weekStart.toISOString(),
       completed: closedInRange(workPackages, weekStart, weekEnd),
     });
@@ -113,17 +114,17 @@ const TREND_BUCKETS: Record<
   week: {
     startOf: startOfWeek,
     next: (date) => addDays(date, 7),
-    label: (date) => `${date.getUTCDate()}/${date.getUTCMonth() + 1}`,
+    label: (date) => localDateLabel(date),
   },
   month: {
     startOf: startOfMonth,
     next: (date) => addMonths(date, 1),
-    label: (date) => date.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }),
+    label: (date) => date.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }),
   },
   quarter: {
     startOf: startOfQuarter,
     next: (date) => addQuarters(date, 1),
-    label: (date) => `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}`,
+    label: (date) => { const local = formatLocalDate(date); return `Q${Math.floor((Number(local.slice(5, 7)) - 1) / 3) + 1} ${local.slice(0, 4)}`; },
   },
 };
 
@@ -229,13 +230,12 @@ export function computeTypeBreakdown(workPackages: WorkPackage[]): TypeBreakdown
 }
 
 /**
- * Daily (UTC) count of tickets created per type, for the last `numDays` days including today.
+ * Daily Asia/Ho_Chi_Minh count of tickets created per type, for the last `numDays` days including today.
  * Granularity is always daily regardless of the selected date range, since
  * spotting a day where tickets pile up requires day-level resolution.
  */
 export function computeDailyTypeTrend(workPackages: WorkPackage[], numDays = 14): DailyTypeTrendPoint[] {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
+  const today = startOfLocalDay(new Date());
   const points: DailyTypeTrendPoint[] = [];
 
   for (let i = numDays - 1; i >= 0; i--) {
@@ -251,7 +251,7 @@ export function computeDailyTypeTrend(workPackages: WorkPackage[], numDays = 14)
     }
 
     points.push({
-      label: `${dayStart.getUTCDate()}/${dayStart.getUTCMonth() + 1}`,
+      label: localDateLabel(dayStart),
       date: dayStart.toISOString(),
       byType,
     });
@@ -264,7 +264,7 @@ export function computeDailyTypeTrend(workPackages: WorkPackage[], numDays = 14)
  * Per-type throughput (created vs. completed) within the selected date range, reusing the
  * same inclusive-day semantics as `isWithinDateRange` elsewhere in the app.
  */
-export function computeTypeThroughput(workPackages: WorkPackage[], range: DateRange): TypeThroughput[] {
+export function computeTypeThroughput(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): TypeThroughput[] {
   const created = new Map<string, number>();
   const completed = new Map<string, number>();
 
@@ -272,7 +272,7 @@ export function computeTypeThroughput(workPackages: WorkPackage[], range: DateRa
     if (isWithinDateRange(wp.createdAt, range)) {
       created.set(wp.type, (created.get(wp.type) ?? 0) + 1);
     }
-    if (isWorkPackageCompleted(wp) && isWithinDateRange(wp.closedAt ?? wp.updatedAt, range)) {
+    if (isWorkPackageCompleted(wp) && isWithinDateRange(resolveCompletionDate(wp, history).at, range)) {
       completed.set(wp.type, (completed.get(wp.type) ?? 0) + 1);
     }
   }
@@ -289,7 +289,7 @@ export function computeTypeThroughput(workPackages: WorkPackage[], range: DateRa
  */
 export function computeBurnup(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): BurnupPoint[] {
   return computeFlowSnapshots(workPackages, range, history).map(({ date, counts }) => ({
-    label: `${date.getUTCDate()}/${date.getUTCMonth() + 1}`,
+    label: localDateLabel(date),
     date: date.toISOString(),
     completed: counts.done,
     total: Object.values(counts).reduce((sum, count) => sum + count, 0),
@@ -299,7 +299,7 @@ export function computeBurnup(workPackages: WorkPackage[], range: DateRange, his
 /** Cumulative flow uses the same daily snapshots as Burnup. */
 export function computeCumulativeFlow(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): CfdPoint[] {
   return computeFlowSnapshots(workPackages, range, history).map(({ date, counts }) => ({
-    label: `${date.getUTCDate()}/${date.getUTCMonth() + 1}`,
+    label: localDateLabel(date),
     date: date.toISOString(),
     ...counts,
   }));
@@ -308,7 +308,7 @@ export function computeCumulativeFlow(workPackages: WorkPackage[], range: DateRa
 /** Completed Task/Bug tickets grouped into seven-day buckets from the start of the selected range. */
 export function computeWeeklyThroughput(
   workPackages: WorkPackage[],
-  range: DateRange,
+  range: DateRange, history: StatusHistoryById = new Map(),
 ): ThroughputPoint[] {
   const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
   const { start, end } = getDateRangeBounds(range);
@@ -316,7 +316,7 @@ export function computeWeeklyThroughput(
   const points: ThroughputPoint[] = [];
   for (let bucketStart = start; bucketStart < end && bucketStart <= now; bucketStart = addDays(bucketStart, 7)) {
     const bucketEnd = addDays(bucketStart, 7);
-    points.push({ label: `${bucketStart.getUTCDate()}/${bucketStart.getUTCMonth() + 1}`, date: bucketStart.toISOString(), completedCount: closedInRange(relevant, bucketStart, bucketEnd > end ? end : bucketEnd) });
+    points.push({ label: localDateLabel(bucketStart), date: bucketStart.toISOString(), completedCount: closedInRange(relevant, bucketStart, bucketEnd > end ? end : bucketEnd, history) });
   }
   return points;
 }
@@ -326,16 +326,16 @@ function daysBetween(start: Date, end: Date): number {
 }
 
 /** Cycle time is an approximation from creation to close, not true time-in-status. */
-export function computeCycleTime(workPackages: WorkPackage[], range: DateRange): CycleTimePoint[] {
+export function computeCycleTime(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): CycleTimePoint[] {
   return workPackages
     .filter(
       (wp) =>
         (wp.type === "Task" || wp.type === "Bug") &&
         isWorkPackageCompleted(wp) &&
-        isWithinDateRange(wp.closedAt ?? wp.updatedAt, range),
+        isWithinDateRange(resolveCompletionDate(wp, history).at, range),
     )
     .map((wp) => {
-      const completedDate = wp.closedAt ?? wp.updatedAt;
+      const completedDate = resolveCompletionDate(wp, history).at;
       return {
         id: wp.id,
         label: wp.subject || `#${wp.id}`,
@@ -349,6 +349,23 @@ export function computeCycleTime(workPackages: WorkPackage[], range: DateRange):
       };
     })
     .sort((a, b) => a.completedDate.localeCompare(b.completedDate));
+}
+
+/** True cycle time: first observed In Progress transition to the final uninterrupted completion run. */
+export function computeLifecycleCycleTime(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): { points: CycleTimePoint[]; excludedCount: number } {
+  const points: CycleTimePoint[] = [];
+  let excludedCount = 0;
+  for (const wp of workPackages) {
+    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) continue;
+    const resolution = resolveCompletionDate(wp, history);
+    if (!isWithinDateRange(resolution.at, range)) continue;
+    const startedAt = [...(history.get(wp.id) ?? [])]
+      .filter((transition) => transition.status.trim().toLowerCase() === "in progress")
+      .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())[0]?.at;
+    if (!startedAt || resolution.source !== "history") { excludedCount++; continue; }
+    points.push({ id: wp.id, label: wp.subject || `#${wp.id}`, completedDate: resolution.at, cycleTimeDays: daysBetween(new Date(startedAt), new Date(resolution.at)), type: wp.type, statusLabel: wp.statusLabel, assignee: wp.assignee, project: wp.project, createdAt: wp.createdAt });
+  }
+  return { points: points.sort((a, b) => a.completedDate.localeCompare(b.completedDate)), excludedCount };
 }
 
 /** Open (non-Closed) tickets whose `updatedAt` is older than `thresholdDays`, oldest first. */

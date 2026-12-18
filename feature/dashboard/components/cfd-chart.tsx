@@ -14,16 +14,18 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { CFD_STAGES, type CfdStage } from "@/core/domain/cfd-stages";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { CfdPoint } from "@/core/domain/types";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
 
 interface CfdChartProps {
   title: string;
   data: CfdPoint[];
+  coverage?: CoverageLabel;
 }
 
 // Areas stack bottom-up, so the legend order is reversed to match the chart.
 const STACKING_ORDER = [...CFD_STAGES].reverse();
 
-export function CfdChart({ title, data }: CfdChartProps) {
+export function CfdChart({ title, data, coverage }: CfdChartProps) {
   const ink = useChartInk();
   const [visibleStages, setVisibleStages] = useState<Set<CfdStage>>(
     () => new Set(CFD_STAGES.map((stage) => stage.key)),
@@ -42,6 +44,7 @@ export function CfdChart({ title, data }: CfdChartProps) {
     <Card className="cfd-chart">
       <CardHeader className="cfd-chart__header">
         <CardTitle className="cfd-chart__title text-sm font-medium">{title}</CardTitle>
+        {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardAction className="cfd-chart__help-action">
           <ChartHelpDialog
             title="Cumulative flow stages"
@@ -156,6 +159,10 @@ export function CfdChart({ title, data }: CfdChartProps) {
       </CardContent>
     </Card>
   );
+}
+
+function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
+  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }
 
 function ChartLegendItem({

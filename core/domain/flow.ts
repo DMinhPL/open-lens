@@ -1,17 +1,15 @@
 import { CFD_STAGES, getCfdStage, type CfdStage } from "@/core/domain/cfd-stages";
 import type { DateRange, StatusHistoryById, WorkPackage } from "@/core/domain/types";
 import { getDateRangeBounds } from "@/core/domain/date-range";
+import { addLocalDays, startOfLocalDay } from "@/core/domain/local-time";
 
 function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
+  return addLocalDays(date, days);
 }
 
 function daysInRange(range: DateRange): Date[] {
   const { start, end } = getDateRangeBounds(range);
-  const tomorrow = addDays(new Date(), 1);
-  tomorrow.setUTCHours(0, 0, 0, 0);
+  const tomorrow = addDays(startOfLocalDay(new Date()), 1);
   const last = end < tomorrow ? end : tomorrow;
   const days: Date[] = [];
   for (let day = start; day < last; day = addDays(day, 1)) days.push(day);
@@ -30,8 +28,12 @@ export function statusAt(history: readonly { at: string; status: string }[], cut
 export function flowStageOn(wp: WorkPackage, dayEnd: Date, history: StatusHistoryById): CfdStage | null {
   if (new Date(wp.createdAt) >= dayEnd) return null;
   const transitions = history.get(wp.id);
-  if (transitions) {
-    const status = statusAt(transitions, dayEnd) ?? transitions[0]?.status;
+  if (transitions?.length) {
+    // A history-backed snapshot must not infer the current status before the
+    // first observed transition. The transition at creation is therefore the
+    // first day on which the work package can enter a band.
+    const status = statusAt(transitions, dayEnd);
+    if (!status) return "unknown";
     const stage = status ? getCfdStage(status) : undefined;
     return stage === undefined ? "backlog" : stage;
   }

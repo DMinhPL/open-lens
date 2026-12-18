@@ -1,4 +1,4 @@
-import { format, subMonths } from "date-fns";
+import { addLocalDays, addLocalMonths, formatLocalDate, localDateStart, REPORTING_TIME_ZONE } from "@/core/domain/local-time";
 import type { DateRange, TrendGranularity } from "@/core/domain/types";
 
 export const DEFAULT_RANGE_MONTHS = 3;
@@ -14,14 +14,14 @@ const MONTHLY_MAX_DAYS = 731;
 /** Today and the same day `months` months earlier, as local calendar dates. */
 export function getLastMonthsRange(months: number, now = new Date()): DateRange {
   return {
-    from: format(subMonths(now, months), "yyyy-MM-dd"),
-    to: format(now, "yyyy-MM-dd"),
+    from: formatLocalDate(addLocalMonths(now, -months)),
+    to: formatLocalDate(now),
   };
 }
 
 /** From `ALL_TIME_START` through today: the "All" preset, covering the whole OpenProject history. */
 export function getAllTimeRange(now = new Date()): DateRange {
-  return { from: ALL_TIME_START, to: format(now, "yyyy-MM-dd") };
+  return { from: ALL_TIME_START, to: formatLocalDate(now) };
 }
 
 export function getDefaultDateRange(now = new Date()): DateRange {
@@ -33,18 +33,19 @@ export function getDefaultDateRange(now = new Date()): DateRange {
  * doesn't extend into the future. `null` when the quarter hasn't started yet.
  */
 export function getQuarterRange(quarter: 1 | 2 | 3 | 4, year: number, now = new Date()): DateRange | null {
-  const from = format(new Date(year, (quarter - 1) * 3, 1), "yyyy-MM-dd");
-  const quarterEnd = format(new Date(year, quarter * 3, 0), "yyyy-MM-dd");
-  const today = format(now, "yyyy-MM-dd");
+  const from = `${year}-${String((quarter - 1) * 3 + 1).padStart(2, "0")}-01`;
+  const quarterEndDate = new Date(Date.UTC(year, quarter * 3, 0));
+  const quarterEnd = `${quarterEndDate.getUTCFullYear()}-${String(quarterEndDate.getUTCMonth() + 1).padStart(2, "0")}-${String(quarterEndDate.getUTCDate()).padStart(2, "0")}`;
+  const today = formatLocalDate(now);
   if (from > today) return null;
   return { from, to: quarterEnd < today ? quarterEnd : today };
 }
 
 function parseIsoDateUtc(value: string): Date | null {
   if (!ISO_DATE_PATTERN.test(value)) return null;
-  const date = new Date(`${value}T00:00:00Z`);
+  const date = localDateStart(value);
   // Rejects rollovers such as 2026-02-31, which `Date` silently turns into March 3rd.
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  if (!date || Number.isNaN(date.getTime())) return null;
   return date;
 }
 
@@ -62,12 +63,10 @@ export function parseDateRangeParams(params: URLSearchParams): DateRange | null 
   return isValidDateRange(range) ? range : null;
 }
 
-/** UTC bounds of the range: `start` is midnight of `from`, `end` is midnight after `to` (exclusive). */
+/** Asia/Ho_Chi_Minh bounds: `start` is local midnight of `from`, `end` is next local midnight (exclusive). */
 export function getDateRangeBounds(range: DateRange): { start: Date; end: Date } {
-  const start = new Date(`${range.from}T00:00:00Z`);
-  const end = new Date(`${range.to}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
+  const start = localDateStart(range.from)!;
+  return { start, end: addLocalDays(localDateStart(range.to)!, 1) };
 }
 
 /** True when the ISO timestamp falls on any day between `range.from` and `range.to`, inclusive. */
@@ -89,11 +88,11 @@ export function getTrendGranularity(range: DateRange): TrendGranularity {
 }
 
 function formatDay(value: string, withYear: boolean) {
-  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
+  return localDateStart(value)!.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: withYear ? "numeric" : undefined,
-    timeZone: "UTC",
+    timeZone: REPORTING_TIME_ZONE,
   });
 }
 

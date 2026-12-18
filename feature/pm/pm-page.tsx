@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, CheckCircle2, CircleDot, LoaderCircle, Users } from "lucide-react";
 import { formatDateRangeLabel, getTrendGranularity } from "@/core/domain/date-range";
 import type { TrendGranularity } from "@/core/domain/types";
+import { completionFallbackLabel, flowHistoryCoverageLabel } from "@/core/domain/coverage-label";
 
 const WorkloadChart = dynamic(
   () => import("@/components/dashboard/workload-chart").then((module) => module.WorkloadChart),
@@ -83,6 +84,8 @@ export default function PmPage() {
   // True once we have a partial report but the stream hasn't finished delivering every page yet.
   const streaming = Boolean(report) && !isComplete && !error;
   const statusActive = loading || streaming;
+  const historyCoverage = flowHistoryCoverageLabel(report?.flowHistory, { loading: streaming });
+  const completionCoverage = completionFallbackLabel(report?.completionFallbackCount ?? 0);
   const [isStatusVisible, setIsStatusVisible] = useState(statusActive);
   const [workloadSelection, setWorkloadSelection] = useState<MemberTicketsSelection | null>(null);
 
@@ -226,14 +229,14 @@ export default function PmPage() {
           {loading ? (
             <Skeleton className="pm-page__flow-metric-skeleton h-80 w-full" />
           ) : (
-            <BurnupChart title={`Task & Bug burnup (${rangeLabel})`} data={report?.burnup ?? []} />
+            <BurnupChart title={`Task & Bug burnup (${rangeLabel})`} data={report?.burnup ?? []} coverage={historyCoverage} />
           )}
         </div>
         <div className="pm-page__flow-metric pm-page__flow-metric--cfd">
           {loading ? (
             <Skeleton className="pm-page__flow-metric-skeleton h-80 w-full" />
           ) : (
-            <CfdChart title={`Cumulative flow (${rangeLabel})`} data={report?.cfd ?? []} />
+            <CfdChart title={`Cumulative flow (${rangeLabel})`} data={report?.cfd ?? []} coverage={historyCoverage} />
           )}
         </div>
       </section>
@@ -246,6 +249,7 @@ export default function PmPage() {
             <ThroughputChart
               title={`Weekly throughput (${rangeLabel})`}
               data={report?.throughput ?? []}
+              coverage={completionCoverage ?? undefined}
             />
           )}
         </div>
@@ -254,11 +258,16 @@ export default function PmPage() {
             <Skeleton className="pm-page__delivery-metric-skeleton h-80 w-full" />
           ) : (
             <CycleTimeChart
-              title={`Task & Bug cycle time (${rangeLabel})`}
-              data={report?.cycleTime ?? []}
+              title={`Task & Bug lead time (${rangeLabel})`}
+              data={report?.leadTime ?? []}
+              coverage={completionCoverage ?? undefined}
+              metric="lead"
             />
           )}
         </div>
+      </section>
+      <section className="pm-page__delivery-metrics grid gap-4 lg:grid-cols-2" aria-label="Cycle time">
+        <CycleTimeChart title={`Task & Bug cycle time (${rangeLabel})`} data={report?.cycleTime ?? []} coverage={historyCoverage} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} />
       </section>
 
       <section className="pm-page__member-breakdown" aria-label="Team breakdown">

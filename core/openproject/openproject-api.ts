@@ -12,6 +12,8 @@ import type {
   OpenProjectProjectMember,
   OpenProjectStatus,
 } from "@/core/domain/types";
+import type { PrincipalRef } from "@/core/domain/identity";
+import type { NormalizationResult, NormalizedEvent, EventKind, CoverageDiagnostic } from "@/core/domain/normalized-event";
 import { fetchAllPages } from "@/core/streaming/paginated-fetch";
 
 /**
@@ -109,8 +111,9 @@ interface RawOpenProjectWorkPackage {
     priority?: { title?: string };
     project?: { href?: string; title?: string };
     parent?: { href?: string; title?: string };
-    assignee?: { title?: string };
-    author?: { title?: string };
+    assignee?: { title?: string; href?: string } | null;
+    author?: { title?: string; href?: string } | null;
+    responsible?: { title?: string; href?: string } | null;
   };
 }
 
@@ -167,7 +170,20 @@ function idFromHref(href?: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-function mapWorkPackage(raw: RawOpenProjectWorkPackage): WorkPackage {
+type PrincipalLink = { title?: string; href?: string };
+
+export function toPrincipalRef(
+  link: PrincipalLink | null | undefined,
+  options: { fieldWasPresent: boolean },
+): PrincipalRef {
+  if (!link) return options.fieldWasPresent ? { state: "unknown" } : { state: "unassigned" };
+  if (!link.href) return { state: "unknown" };
+  const id = idFromHref(link.href);
+  if (id === undefined) return { state: "unknown" };
+  return { state: "known", id, name: link.title ?? `User ${id}`, href: link.href };
+}
+
+export function mapWorkPackage(raw: RawOpenProjectWorkPackage): WorkPackage {
   const statusLabel = raw._links.status?.title;
   const priorityLabel = raw._links.priority?.title;
   const status = mapStatus(statusLabel);
@@ -185,6 +201,11 @@ function mapWorkPackage(raw: RawOpenProjectWorkPackage): WorkPackage {
     parentTitle: raw._links.parent?.title,
     assignee: raw._links.assignee?.title ?? "Unassigned",
     author: raw._links.author?.title ?? "Unknown",
+    principals: {
+      currentAssignee: toPrincipalRef(raw._links.assignee, { fieldWasPresent: raw._links.assignee !== undefined }),
+      author: toPrincipalRef(raw._links.author, { fieldWasPresent: true }),
+      responsible: toPrincipalRef(raw._links.responsible, { fieldWasPresent: true }),
+    },
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
     closedAt: status === "Closed" ? raw.updatedAt : undefined,
@@ -410,7 +431,193 @@ export async function fetchStatuses(instanceUrl: string, apiToken: string): Prom
   return (json._embedded?.elements ?? []).map(mapOpenProjectStatus);
 }
 
-interface RawActivity { createdAt: string; details?: { raw?: string }[]; }
+export interface RawActivity {
+  createdAt: string;
+  details?: { raw?: string }[];
+  id?: number;
+  version?: number;
+  _links?: { user?: PrincipalLink | null };
+  user?: PrincipalLink | null;
+}
+
+export type ActivityFetchResult =
+  | { status: "ok"; activities: RawActivity[] }
+  | { status: "denied"; activities: [] }
+  | { status: "failed"; activities: [] }
+  | { status: "aborted"; activities: [] };
+
+export async function fetchActivitiesForWorkPackage(instanceUrl: string, token: string, wpId: number, signal?: AbortSignal): Promise<ActivityFetchResult> {
+  try {
+    const response = await fetch(`${instanceUrl.replace(/\/$/, "")}/api/v3/work_packages/${wpId}/activities`, {
+      headers: { Authorization: `Basic ${Buffer.from(`apikey:${token}`).toString("base64")}`, "Content-Type": "application/json" },
+      cache: "no-store", signal,
+    });
+    if (response.status === 403 || response.status === 404) return { status: "denied", activities: [] };
+    if (!response.ok) throw new Error(`OpenProject activities request failed: ${response.status}`);
+    const body = await response.json() as { _embedded?: { elements?: RawActivity[] }; elements?: RawActivity[] };
+    return { status: "ok", activities: body._embedded?.elements ?? body.elements ?? [] };
+  } catch (error) {
+    if (signal?.aborted) return { status: "aborted", activities: [] };
+    throw error;
+  }
+}
+
+function activityActor(activity: RawActivity): PrincipalRef {
+  const link = activity._links?.user ?? activity.user;
+  if (!link?.href) return { state: "unknown" };
+  const id = idFromHref(link.href);
+  return id === undefined ? { state: "unknown" } : {
+    state: "known",
+    id,
+    name: link.title ?? `User ${id}`,
+    href: link.href,
+  };
+}
+
+function normalizedEvent(
+  activity: RawActivity,
+  wpId: number,
+  mappingVersion: string,
+  kind: EventKind,
+  before: string | null,
+  after: string | null,
+  deadlineField?: "releaseDev" | "dueDate",
+  deadlineUncertain = false,
+): NormalizedEvent | undefined {
+  if (activity.id === undefined || activity.version === undefined) return undefined;
+  return {
+    activityId: activity.id,
+    version: activity.version,
+    wpId,
+    occurredAt: activity.createdAt,
+    kind,
+    before,
+    after,
+    actor: activityActor(activity),
+    provenance: { source: "activity-raw-text", mappingVersion },
+    ...(deadlineField ? { deadlineField } : {}),
+    ...(deadlineUncertain ? { deadlineUncertain: true } : {}),
+  };
+}
+
+function parseActivityDate(value: string): string | null {
+  const match = value.trim().match(/^(\d{2}) ([A-Za-z]{3}) (\d{4})$/);
+  if (!match) return null;
+  const months: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+  const month = months[match[2].toLowerCase()];
+  return month ? `${match[3]}-${month}-${match[1]}` : null;
+}
+
+function parsedActivity(
+  activity: RawActivity,
+  wpId: number,
+  knownStatuses: Set<string>,
+  mappingVersion: string,
+): { event?: NormalizedEvent; diagnostics: CoverageDiagnostic[] } {
+  const diagnostics: CoverageDiagnostic[] = [];
+  const details = (activity.details ?? []).map((detail) => detail.raw?.replace(/[*_]/g, "").trim()).filter(Boolean) as string[];
+  const text = details.find(Boolean);
+  let kind: EventKind = "other";
+  let before: string | null = null;
+  let after: string | null = null;
+  let deadlineField: "releaseDev" | "dueDate" | undefined;
+  let deadlineUncertain = false;
+  let recognized = false;
+
+  if (text) {
+    let match = text.match(/^Status set to (.+)$/i);
+    if (match) { kind = "status"; after = match[1]; recognized = true; }
+    if (!match) {
+      match = text.match(/^Status changed from (.+) to (.+)$/i);
+      if (match) { kind = "status"; before = match[1]; after = match[2]; recognized = true; }
+    }
+    if (!match) {
+      match = text.match(/^Assignee set to (.+)$/i);
+      if (match) { kind = "assignee"; after = match[1]; recognized = true; }
+    }
+    if (!match) {
+      match = text.match(/^Assignee changed from (.+) to (.+)$/i);
+      if (match) { kind = "assignee"; before = match[1]; after = match[2]; recognized = true; }
+    }
+    if (!match) {
+      match = text.match(/^Assignee deleted \((.+)\)$/i);
+      if (match) { kind = "assignee"; before = match[1]; recognized = true; }
+    }
+    if (!match) {
+      match = text.match(/^(Release Dev|Finish date) set to (\d{2} [A-Za-z]{3} \d{4})$/i);
+      if (match) { kind = "deadline"; deadlineField = match[1].toLowerCase() === "release dev" ? "releaseDev" : "dueDate"; after = parseActivityDate(match[2]); recognized = Boolean(after); }
+    }
+    if (!match) {
+      match = text.match(/^(Release Dev|Finish date) changed from (\d{2} [A-Za-z]{3} \d{4}) to (\d{2} [A-Za-z]{3} \d{4})$/i);
+      if (match) { kind = "deadline"; deadlineField = match[1].toLowerCase() === "release dev" ? "releaseDev" : "dueDate"; before = parseActivityDate(match[2]); after = parseActivityDate(match[3]); recognized = Boolean(before && after); }
+    }
+    if (!match) {
+      match = text.match(/^(Release Dev|Finish date) deleted(?: \((\d{2} [A-Za-z]{3} \d{4})\))?$/i);
+      if (match) { kind = "deadline"; deadlineField = match[1].toLowerCase() === "release dev" ? "releaseDev" : "dueDate"; before = match[2] ? parseActivityDate(match[2]) : null; deadlineUncertain = true; recognized = true; }
+    }
+    if (!match && /^Dates changed by changes to related #\d+$/i.test(text)) {
+      kind = "deadline"; deadlineUncertain = true; recognized = true;
+    }
+  } else if (details.length === 0) {
+    kind = "comment";
+    recognized = true;
+  }
+
+  if (kind === "status") {
+    for (const value of [before, after]) {
+      if (value && !knownStatuses.has(value.toLowerCase())) {
+        diagnostics.push({ kind: "unmapped-status", wpId, detail: `status name is not mapped: ${value}` });
+      }
+    }
+  }
+  if (!recognized) {
+    kind = "other";
+    diagnostics.push({
+      kind: /[^\x00-\x7F]/.test(text ?? "") ? "unsupported-locale" : "unparsed-activity",
+      wpId,
+      detail: "activity detail could not be parsed",
+    });
+  }
+  const event = normalizedEvent(activity, wpId, mappingVersion, kind, before, after, deadlineField, deadlineUncertain);
+  if (!event) diagnostics.push({ kind: "unparsed-activity", wpId, detail: "activity is missing id or version" });
+  return { event, diagnostics };
+}
+
+export function normalizeActivities(
+  activities: RawActivity[],
+  knownStatusNames: string[],
+  wpId: number,
+  mappingVersion: string,
+): NormalizationResult {
+  const knownStatuses = new Set(knownStatusNames.map((name) => name.toLowerCase()));
+  const diagnostics: CoverageDiagnostic[] = [];
+  const seen = new Set<number>();
+  const parsed: NormalizedEvent[] = [];
+  for (const activity of activities) {
+    if (activity.id !== undefined && seen.has(activity.id)) {
+      diagnostics.push({ kind: "duplicate-dropped", wpId, detail: `duplicate activity ${activity.id} dropped` });
+      continue;
+    }
+    if (activity.id !== undefined) seen.add(activity.id);
+    const details = activity.details?.length ? activity.details : [undefined];
+    for (const detail of details) {
+      const detailActivity = detail ? { ...activity, details: [detail] } : { ...activity, details: [] };
+      const result = parsedActivity(detailActivity, wpId, knownStatuses, mappingVersion);
+      diagnostics.push(...result.diagnostics);
+      if (result.event) parsed.push(result.event);
+    }
+  }
+  parsed.sort((a, b) => a.wpId - b.wpId || a.version - b.version || a.activityId - b.activityId);
+  if (parsed.length && parsed[0].version !== 1) {
+    diagnostics.push({ kind: "missing-initial-state", wpId, detail: `earliest kept version is ${parsed[0].version}` });
+  }
+  for (let index = 1; index < parsed.length; index++) {
+    if (parsed[index].version > parsed[index - 1].version + 1) {
+      diagnostics.push({ kind: "version-gap", wpId, detail: `version ${parsed[index - 1].version} missing between ${parsed[index - 1].version} and ${parsed[index].version}` });
+    }
+  }
+  return { events: parsed, diagnostics };
+}
 
 export function parseStatusTransitions(activities: RawActivity[], knownStatusNames: string[]): import("@/core/domain/types").StatusTransition[] | null {
   const known = new Set(knownStatusNames.map((name) => name.toLowerCase()));

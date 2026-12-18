@@ -1,4 +1,5 @@
 import type { CfdStage } from "@/core/domain/cfd-stages";
+import type { WorkPackagePrincipals } from "@/core/domain/identity";
 export type WorkPackageStatus =
   | "New"
   | "In progress"
@@ -20,6 +21,7 @@ export interface WorkPackage {
   parentTitle?: string; // OpenProject's `_links.parent.title`
   assignee: string;
   author: string;
+  principals?: WorkPackagePrincipals;
   createdAt: string; // ISO date
   updatedAt: string; // ISO date
   closedAt?: string; // ISO date, present if status is Closed
@@ -98,7 +100,91 @@ export type CfdPoint = { label: string; date: string } & Record<CfdStage, number
 
 export interface StatusTransition { at: string; status: string; }
 export type StatusHistoryById = ReadonlyMap<number, readonly StatusTransition[]>;
-export interface FlowHistoryCoverage { loaded: number; total: number; }
+/** An observed transition between CFD stages, retained for lifecycle metrics. */
+export interface StageTransition { at: string; stage: CfdStage; }
+export type CompletionSource = "history" | "fallback";
+export interface HistoryCoverage { total: number; loaded: number; cached: number; empty: number; denied: number; failed: number; aborted: number; }
+export interface HistoryProgress { phase: "history"; receivedCount: number; totalCount: number; coverage: HistoryCoverage; }
+export interface FlowHistoryCoverage {
+  loaded: number;
+  total: number;
+  complete: number;
+  empty: number;
+  denied: number;
+  failed: number;
+  unsupported: number;
+  partial: number;
+  aborted: number;
+  terminal: "complete" | "partial" | "error" | "unsupported";
+}
+
+export type AgingFlag = "ok" | "warning" | "critical" | "unknown";
+export interface FlowAgingRow extends MemberTicketRef {
+  stage: CfdStage;
+  stageAgeDays: number | null;
+  itemAgeDays: number | null;
+  assignee: string;
+  agingFlag: AgingFlag;
+}
+export interface FlowResidenceSummary {
+  stage: CfdStage;
+  type: "Task" | "Bug";
+  medianDays: number | null;
+  p85Days: number | null;
+  n: number;
+  excludedNoHistory: number;
+  excludedUnknownInitialState: number;
+  lowConfidence: boolean;
+}
+
+export interface FlowPendingDuration {
+  ticket: MemberTicketRef;
+  type: "Task" | "Bug";
+  pendingDays: number;
+}
+
+export interface FlowPendingSummary {
+  type: "Task" | "Bug";
+  medianDays: number | null;
+  p85Days: number | null;
+  n: number;
+  lowConfidence: boolean;
+}
+
+export interface FlowNetMovementPoint {
+  label: string;
+  date: string;
+  partial: boolean;
+  unfinishedStart: number;
+  unfinishedEnd: number;
+  netMovement: number;
+  inflow: number;
+  outflow: number;
+  reopened: number;
+  cancelledFromUnfinished: number;
+  reconciliation: number;
+  reconciliationDifference: number;
+  dataQualityWarning: string | null;
+}
+
+export interface FlowWeeklyBucket {
+  label: string;
+  date: string;
+  partial: boolean;
+  inflow: number;
+  outflow: number;
+  reopened: number;
+  reopenedEvents: number;
+  cancelled: number;
+  cancelledFromUnfinished: number;
+  netMovement: number;
+  unfinishedStart: number;
+  unfinishedEnd: number;
+  reconciliation: number;
+  reconciliationDifference: number;
+  dataQualityWarning: string | null;
+  tickets: { inflow: MemberTicketRef[]; outflow: MemberTicketRef[]; reopened: MemberTicketRef[]; cancelled: MemberTicketRef[] };
+}
 
 export interface WorkloadEntry {
   key: string; // assignee, priority, or project name
@@ -222,7 +308,10 @@ export interface ProjectManagerReport {
   burnup: BurnupPoint[];
   cfd: CfdPoint[];
   throughput: ThroughputPoint[];
+  leadTime: CycleTimePoint[];
   cycleTime: CycleTimePoint[];
+  cycleTimeExcludedCount: number;
+  completionFallbackCount: number;
   flowHistory: FlowHistoryCoverage;
   generatedAt: string;
 }
@@ -231,6 +320,76 @@ export interface ProjectManagerReport {
 export interface ProjectManagerReportQuery {
   projectId: number;
   range: DateRange;
+}
+
+export interface DailyReportTicket {
+  id: number;
+  subject: string;
+  type: string;
+  status: string;
+  assignee: string;
+  deadline: string | null;
+  actor?: import("@/core/domain/identity").PrincipalRef;
+  deadlineEvidence?: "history" | "current-only" | "uncertain";
+  statusAtPreviousStart?: string;
+  statusAtStart?: string;
+  stage?: string;
+  daysInStage?: number;
+}
+
+export interface DailyReportKpi {
+  label: string;
+  value: number | null;
+  unavailableReason?: string;
+  population: string;
+  asOf: string;
+  tickets: DailyReportTicket[];
+  eventCount?: number;
+  notCovered?: number;
+}
+
+export interface DailyReport {
+  selectedDate: string;
+  nextDate: string;
+  isHistoricalSnapshot: boolean;
+  kpis: {
+    createdToday: DailyReportKpi;
+    remainingDevelopment: DailyReportKpi;
+    remainingMappedWork: DailyReportKpi;
+    dueToday: DailyReportKpi;
+    dueTomorrow: DailyReportKpi;
+    developmentOverdue: DailyReportKpi;
+    acceptedToday: DailyReportKpi;
+    startedToday: DailyReportKpi;
+    devHandoffsToday: DailyReportKpi;
+    returnedToday: DailyReportKpi;
+    reopenedToday: DailyReportKpi;
+  };
+  exceptions: {
+    dueToday: DailyReportTicket[];
+    dueTomorrow: DailyReportTicket[];
+    overdue: DailyReportTicket[];
+    newlyOverdue: DailyReportTicket[];
+    noStatusMovement: DailyReportTicket[];
+    newlyOverdueNotCovered: number;
+    noStatusMovementNotCovered: number;
+  };
+  generatedAt: string;
+  historyCoverage?: FlowHistoryCoverage;
+  timeline: import("@/core/domain/daily-events").DailyTimelineEvent[];
+  members?: OpenProjectProjectMember[];
+  sevenDay: DailySevenDay[];
+  notCoveredBreakdown?: Record<string, number>;
+}
+
+export interface DailySevenDay {
+  date: string;
+  startedToday: number;
+  devHandoffsToday: number;
+  returnedToday: number;
+  reopenedToday: number;
+  newlyOverdue: number;
+  noStatusMovement: number;
 }
 
 /** Response shape of `GET /api/settings` — shared between any page that needs to

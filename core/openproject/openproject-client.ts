@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Public facade for OpenProject data access. Every exported function here resolves
  * connection settings once, then picks between the DUMMY implementation
@@ -11,7 +13,13 @@ import type {
   OpenProjectProjectSummary,
   OpenProjectProjectMember,
   OpenProjectStatus,
+  StatusHistoryById,
+  HistoryCoverage,
 } from "@/core/domain/types";
+import type { NormalizedEvent } from "@/core/domain/normalized-event";
+import { normalizeActivities, parseStatusTransitions, fetchActivitiesForWorkPackage } from "./openproject-api";
+import { fetchConcurrently } from "@/core/streaming/fetch-concurrently";
+import { cacheStatusHistory, getCachedStatusHistoryEntry } from "./status-history-cache";
 import { getOpSettings, buildOpCookieOptions, INSTANCE_URL_COOKIE, API_TOKEN_COOKIE, USE_DUMMY_COOKIE } from "./openproject-settings";
 import {
   getDummyWorkPackages,
@@ -31,6 +39,52 @@ import {
   fetchProjectsForUser,
   fetchStatuses,
 } from "./openproject-api";
+
+const HISTORY_FETCH_CONCURRENCY = 6;
+
+export async function getStatusHistoryForWorkPackages(
+  workPackages: WorkPackage[],
+  statuses: OpenProjectStatus[],
+  signal?: AbortSignal,
+  onProgress?: (progress: { receivedCount: number; totalCount: number; coverage: HistoryCoverage }) => void,
+): Promise<{ history: StatusHistoryById; normalized: ReadonlyMap<number, readonly NormalizedEvent[]>; coverage: HistoryCoverage }> {
+  const settings = await getOpSettings();
+  const userKey = settings.apiToken ? createHash("sha256").update(settings.apiToken).digest("hex") : null;
+  const coverage: HistoryCoverage = { total: workPackages.length, loaded: 0, cached: 0, empty: 0, denied: 0, failed: 0, aborted: 0 };
+  const history = new Map<number, import("@/core/domain/types").StatusTransition[]>();
+  const normalized = new Map<number, readonly NormalizedEvent[]>();
+  const missing: WorkPackage[] = [];
+  for (const wp of workPackages) {
+    const cached = settings.instanceUrl && userKey ? getCachedStatusHistoryEntry(settings.instanceUrl, userKey, wp.id, wp.updatedAt) : undefined;
+    if (cached) { history.set(wp.id, cached.transitions); if (cached.normalized) normalized.set(wp.id, cached.normalized.events); coverage.cached++; coverage.loaded++; if (!cached.transitions.length) coverage.empty++; }
+    else missing.push(wp);
+  }
+  onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage } });
+  if (!settings.instanceUrl || !settings.apiToken || settings.useDummyData || !missing.length) return { history, normalized, coverage };
+  const instanceUrl = settings.instanceUrl;
+  const apiToken = settings.apiToken;
+  const outcomes = await fetchConcurrently(missing, wp => fetchActivitiesForWorkPackage(instanceUrl, apiToken, wp.id, signal), { concurrency: HISTORY_FETCH_CONCURRENCY, retries: 2, timeoutMs: 10_000, signal });
+  for (const outcome of outcomes) {
+    if (outcome.status === "aborted") { coverage.aborted++; }
+    else if (outcome.status === "failed") { coverage.failed++; }
+    else {
+      const result = outcome.value as Awaited<ReturnType<typeof fetchActivitiesForWorkPackage>>;
+      if (result.status === "denied") coverage.denied++;
+      else if (result.status !== "ok") coverage.failed++;
+      else {
+        const wp = outcome.item;
+        const knownStatuses = statuses.map(status => status.name).filter((name): name is string => Boolean(name));
+        const transitions = parseStatusTransitions(result.activities, knownStatuses);
+        const normalizedResult = normalizeActivities(result.activities, knownStatuses, wp.id, "status-history-v1");
+        if (userKey) cacheStatusHistory(instanceUrl, userKey, wp.id, wp.updatedAt, transitions ?? [], normalizedResult);
+        history.set(wp.id, transitions ?? []); coverage.loaded++; if (!transitions?.length) coverage.empty++;
+        normalized.set(wp.id, normalizedResult.events);
+      }
+    }
+    onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage } });
+  }
+  return { history, normalized, coverage };
+}
 
 export { INSTANCE_URL_COOKIE, API_TOKEN_COOKIE, USE_DUMMY_COOKIE, buildOpCookieOptions, getOpSettings };
 

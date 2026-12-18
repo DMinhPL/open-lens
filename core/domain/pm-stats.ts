@@ -8,6 +8,8 @@ import type {
 } from "@/core/domain/types";
 import { canBeOverdue, getStatusGroup, type StatusGroup } from "@/core/domain/status-groups";
 import { getDeadlineUrgency } from "@/core/domain/work-package-filters";
+import { effectiveDeadline } from "@/core/domain/local-time";
+export { effectiveDeadline } from "@/core/domain/local-time";
 
 /**
  * Team-wide (multi-assignee) aggregation for the Project Manager mode. Kept decoupled from
@@ -39,12 +41,8 @@ function statusGroupOf(wp: WorkPackage, statuses: OpenProjectStatus[] | null | u
 }
 
 /** The developer-set Release Dev date is the authoritative deadline; OpenProject's due date is used only when it is absent. */
-function effectiveDeadline(wp: WorkPackage): string | null {
-  return wp.customField25?.trim() || wp.dueDate || null;
-}
-
 /** Past its deadline while development is not yet finished. */
-function isOverdue(wp: WorkPackage, group: StatusGroup): boolean {
+export function isOverdue(wp: WorkPackage, group: StatusGroup): boolean {
   if (!canBeOverdue(group)) return false;
   return getDeadlineUrgency(effectiveDeadline(wp), false, 0) === "overdue";
 }

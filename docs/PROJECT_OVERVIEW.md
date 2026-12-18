@@ -41,7 +41,7 @@ The mode is switched in the top bar and remembered in the browser (`localStorage
 
 | Page | Route | What it shows |
 |---|---|---|
-| **Dashboard** | `/dashboard` | Summary cards (completed this week / month / quarter, open tickets, stuck tickets) and charts: Burnup, Cumulative Flow (CFD), throughput, throughput by type, trend, daily type trend, cycle time, status and type donuts, stuck-ticket list. Filtered by project and date range. |
+| **Dashboard** | `/dashboard` | Summary cards (completed this week / month / quarter, open tickets, stuck tickets) and charts: history-based Burnup, Cumulative Flow (CFD), throughput, throughput by type, trend, daily type trend, cycle time, status and type donuts, stuck-ticket list. Completion dates use history when available and label fallback estimates. |
 | **Tickets** | `/tickets` | Paged, filterable ticket table (status, type, search). Rows are highlighted when the Release Dev Date is near or past. Some fields can be edited inline and are saved back to OpenProject. |
 | **Gantt** | `/gantt` | Timeline of ticket durations, filterable by status and type; in progress / completed / overdue at a glance. |
 | **Hierarchy** | `/hierarchy` | Parent → child ticket tree drawn as a graph (React Flow + dagre). Parents outside the current filter appear as dashed "external" nodes. |
@@ -55,6 +55,8 @@ The mode is switched in the top bar and remembered in the browser (`localStorage
 | Page | Route | What it shows |
 |---|---|---|
 | **Team Overview** | `/pm` | Summary cards (team members, open tickets, overdue tickets, completion rate), Task and Bug workload by assignee, ticket breakdowns, completion trend, flow metrics (Burnup, CFD), delivery metrics, and the **Team breakdown** table (per member: by type and by status). Every non-zero number in the table can be clicked to list its tickets. Loads progressively with a progress bar. |
+| **Daily Monitor** | `/pm/daily` | Manager-mode date view with creation, milestone, remaining-work and deadline KPIs; newly overdue and no-status-movement exceptions; normalized movements; and a rolling seven-day series. Uses Asia/Ho_Chi_Minh local-day boundaries and labels incomplete or unavailable history. |
+| **Flow Analytics** | `/pm/flow` | Task/Bug-only flow report: current WIP and age (7-day warning / 14-day critical defaults), Lead time (creation to verified completion), Cycle time (first In Progress to final uninterrupted completion run), time in status, weekly inflow/outflow/reopened/cancelled flow, net backlog movement with reconciliation warnings, and Time in Pending. Pending is waiting time, not a blocker signal; WIP limits are deferred. |
 | Workload, Projects, Settings | as above | Same pages as Member mode. |
 
 ### Sign-in
@@ -106,18 +108,21 @@ Any status not listed falls back to OpenProject's own `isClosed` flag: closed �
 | Metric | Rule | Source |
 |---|---|---|
 | **Open tickets** (card) | Status is exactly `Open`. | `core/domain/pm-stats.ts` |
-| **Completed** (Dashboard "this week/month/quarter") | Status is *Done* or *Developed*. | `isWorkPackageCompleted`, `core/domain/stats.ts` |
+| **Completed** (Dashboard "this week/month/quarter") | Status is *Done*, *Developed*, *Confirmed* or *Closed*. Completion dates use status history where available; current-status fallback dates are labelled estimated. | `core/domain/completion.ts`, `core/domain/stats.ts` |
 | **Overdue** | Development not finished (group open, pending or inProgress) **and** deadline before today. Deadline = Release Dev Date, else due date. QC and later are never overdue. | `core/domain/pm-stats.ts` |
 | **Completion rate** | `round(done / (total − cancelled) × 100)`; shown as "—" when total − cancelled = 0. Example: 10 tickets, 4 done, 2 cancelled → 50%. | `computeProjectOverview` |
 | **Open development work** (Workload charts) | Tasks and Bugs in group open, pending or inProgress. QC, finished and cancelled work are excluded. | `core/domain/workload.ts` |
 | **Stuck tickets** | Not Done / Cancelled / Closed and not updated for more than 2 days. | `countStuckTickets`, `core/domain/stats.ts` |
 | **Release Dev warning** | Ticket row is highlighted when the Release Dev Date is within `NEXT_PUBLIC_RELEASE_DEV_WARNING_DAYS` days (default 2) or past, and the ticket is not 100% done. | `core/domain/work-package-filters.ts` |
 | **Team breakdown** | Each ticket appears in exactly one type column (Tasks, Bugs, Other) and one status column (Open, Pending, Active = inProgress + review, Done, Cancelled); each set adds up to Total. | `computeMemberWorkload` |
-| **Burnup & Cumulative Flow** | Built from one daily snapshot per day of the range: each Task/Bug is placed in the workflow stage it had at the end of that day (using OpenProject status history when available). Burnup "completed" = Done band; total = all bands. | `core/domain/flow.ts` |
+| **Burnup & Cumulative Flow** | Built from one daily snapshot per day of the range using OpenProject status history. Burnup "completed" equals CFD Done for every day; total equals all bands. Missing history is shown as unknown/coverage, never fabricated. | `core/domain/flow.ts` |
+| **Reporting time** | Calendar-day boundaries and date-only deadlines use `Asia/Ho_Chi_Minh`; historical views are explicitly as-of snapshots. | `core/domain/local-time.ts` |
+| **Flow Analytics metrics** | `/pm/flow` covers Tasks and Bugs only. Lead time is creation → verified completion; Cycle time is first observed In Progress → final uninterrupted completed run. WIP is unfinished CFD-band work; aging flags use 7/14 calendar-day defaults. Time in status sums repeat stage visits; weekly flow reports inflow, outflow, reopened and cancelled separately. Net backlog movement is reconciled against those events and warns when data realities differ. “Time in Pending” describes waiting residence and is not a blocker measure. | `core/domain/flow-report.ts` |
+| **History cache** | Activity history is cached per OpenProject instance, user-token scope, ticket and current `updatedAt`, preventing permission contexts from sharing evidence. | `core/openproject/status-history-cache.ts` |
 
 ## 6. Glossary (quick)
 
-**Burnup** — chart of total scope vs completed work over time. **CFD (Cumulative Flow Diagram)** — stacked bands showing how many tickets sit in each workflow stage per day. **Throughput** — tickets finished per period. **Cycle time** — time from start to finish of a ticket. **Dummy data** — bundled sample tickets used when no OpenProject connection is set. **Make.com** — the automation service behind Meeting → Tasks. Canonical definitions of domain terms live in [GLOSSARY.md](../GLOSSARY.md).
+**Burnup** — chart of total scope vs completed work over time. **CFD (Cumulative Flow Diagram)** — stacked bands showing how many tickets sit in each workflow stage per day. **Throughput** — tickets finished per period. **Dummy data** — bundled sample tickets; history-dependent metrics are explicitly unavailable in dummy mode and are labelled accordingly. **Make.com** — the automation service behind Meeting → Tasks. Canonical definitions of domain terms live in [GLOSSARY.md](../GLOSSARY.md).
 
 ---
 

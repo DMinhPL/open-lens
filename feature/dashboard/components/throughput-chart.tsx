@@ -7,13 +7,15 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { CHART_COLORS } from "@/core/colors/chart-theme";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { ThroughputPoint } from "@/core/domain/types";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
 
 interface ThroughputChartProps {
   title: string;
   data: ThroughputPoint[];
+  coverage?: CoverageLabel;
 }
 
-export function ThroughputChart({ title, data }: ThroughputChartProps) {
+export function ThroughputChart({ title, data, coverage }: ThroughputChartProps) {
   const ink = useChartInk();
   const chartData = {
     labels: data.map((point) => point.label),
@@ -53,6 +55,7 @@ export function ThroughputChart({ title, data }: ThroughputChartProps) {
     <Card className="throughput-chart">
       <CardHeader className="throughput-chart__header">
         <CardTitle className="throughput-chart__title text-sm font-medium">{title}</CardTitle>
+        {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardAction className="throughput-chart__help-action">
           <ChartHelpDialog
             title="Weekly throughput"
@@ -77,4 +80,8 @@ export function ThroughputChart({ title, data }: ThroughputChartProps) {
       </CardContent>
     </Card>
   );
+}
+
+function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
+  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

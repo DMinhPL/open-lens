@@ -47,15 +47,20 @@ import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
 import { formatDateRangeLabel, getTrendGranularity, isWithinDateRange } from "@/core/domain/date-range";
 import type { TrendGranularity } from "@/core/domain/types";
+import { addLocalDays, startOfLocalDay } from "@/core/domain/local-time";
+import type { CoverageLabel } from "@/core/domain/coverage-label";
+
+const ESTIMATED_COVERAGE: CoverageLabel = {
+  label: "Estimated — current status, no status history",
+  tone: "estimated",
+};
 
 function daysAgo(n: number) {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - n);
-  return d;
+  return addLocalDays(startOfLocalDay(new Date()), -n);
 }
 
 function monthsAgo(n: number) {
-  const d = new Date();
+  const d = startOfLocalDay(new Date());
   d.setUTCMonth(d.getUTCMonth() - n);
   return d;
 }
@@ -151,7 +156,7 @@ export default function DashboardPage() {
       {/* Trend & Status Overview */}
       <div className="dashboard-page__trend grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          {loading ? <Skeleton className="h-80 w-full" /> : <TrendChart title={trendTitle} data={trend} />}
+          {loading ? <Skeleton className="h-80 w-full" /> : <TrendChart title={trendTitle} data={trend} coverage={ESTIMATED_COVERAGE} />}
         </div>
         <div>{loading ? <Skeleton className="h-80 w-full" /> : <StatusDonut data={statusBreakdown} />}</div>
       </div>
@@ -159,9 +164,9 @@ export default function DashboardPage() {
       {/* Burnup & Cumulative Flow */}
       <div className="dashboard-page__delivery grid gap-4 lg:grid-cols-2">
         <div>
-          {loading ? <Skeleton className="h-80 w-full" /> : <BurnupChart title={burnupTitle} data={burnup} />}
+          {loading ? <Skeleton className="h-80 w-full" /> : <BurnupChart title={burnupTitle} data={burnup} coverage={ESTIMATED_COVERAGE} />}
         </div>
-        <div>{loading ? <Skeleton className="h-80 w-full" /> : <CfdChart title={cfdTitle} data={cfd} />}</div>
+        <div>{loading ? <Skeleton className="h-80 w-full" /> : <CfdChart title={cfdTitle} data={cfd} coverage={ESTIMATED_COVERAGE} />}</div>
       </div>
 
       {/* Type Distribution & Daily Trend */}
@@ -178,7 +183,7 @@ export default function DashboardPage() {
           {loading ? (
             <Skeleton className="h-80 w-full" />
           ) : (
-            <TypeThroughputChart title={throughputTitle} data={typeThroughput} />
+            <TypeThroughputChart title={throughputTitle} data={typeThroughput} coverage={ESTIMATED_COVERAGE} />
           )}
         </div>
         <div>

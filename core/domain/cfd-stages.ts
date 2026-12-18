@@ -34,7 +34,7 @@ export const CFD_STAGES = [
     label: "QC",
     color: CHART_COLORS.purple,
     description: "Fixed work waiting for or under QC review.",
-    statuses: ["Resolved", "In Review", "In Reviewed", "Need to Review", "Reviewed"],
+    statuses: ["Resolved", "In Review", "In Reviewed", "Need to Review", "Reviewed", "Testing"],
   },
   {
     key: "done",
