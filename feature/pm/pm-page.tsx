@@ -169,6 +169,7 @@ export default function PmPage() {
           </>
         )}
       </section>
+      <Card aria-label="Team delivery reliability"><CardHeader><CardTitle className="text-sm">Team delivery reliability</CardTitle></CardHeader><CardContent className="grid gap-1 text-sm"><p>Baseline on-time: {report?.delivery?.baseline.unavailable ? "unavailable" : `${report?.delivery?.baseline.onTime ?? 0} / ${report?.delivery?.baseline.n ?? 0}`}</p><p>On-time vs current deadline (proxy): {report?.delivery?.proxy.unavailable ? "unavailable" : `${report?.delivery?.proxy.onTime ?? 0} / ${report?.delivery?.proxy.n ?? 0}`}</p><p>No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}</p><p>Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery?.slippage.medianSlipDays ?? "-"} days</p><p className="text-xs text-muted-foreground">Overdue open work is reported separately: {report?.delivery?.overdueOpen ?? "-"}</p></CardContent></Card>
 
       <Card className="pm-page__workload">
         <CardHeader className="pm-page__section-header pm-page__workload-header">

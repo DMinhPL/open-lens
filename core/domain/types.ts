@@ -377,6 +377,34 @@ export interface MemberWorkloadStat {
   tickets: MemberTicketRef[];
 }
 
+export interface MemberThroughputItem {
+  id: number;
+  subject: string;
+  type: "Task" | "Bug" | "User Story";
+  eventDate: string;
+  ownerAtEvent: string;
+  actor: string;
+}
+
+export interface MemberReport {
+  member: string;
+  range: DateRange;
+  flow: ReturnType<typeof import("@/core/domain/flow-report").computeFlowReport>;
+  throughput: { total: number; weekly: Array<{ label: string; date: string; count: number; items: MemberThroughputItem[] }>; items: MemberThroughputItem[] };
+  unavailable: { label: string; reason: string }[];
+  delivery?: import("@/core/domain/delivery-report").DeliveryReport;
+  quality?: MemberQualityReport;
+  generatedAt: string;
+}
+
+export interface MemberQualityReport {
+  firstPass: { pass: number; returned: number; n: number; passTickets: MemberTicketRef[]; returnedTickets: MemberTicketRef[] };
+  rework: { returned: number; n: number; tickets: MemberTicketRef[] };
+  reopen: { reopened: number; n: number; tickets: MemberTicketRef[] };
+  confirmedDefect: { unavailable: true; reason: string };
+  lowConfidence: boolean;
+}
+
 /** One ticket in a Team breakdown row, already sorted into the row's columns. */
 export interface MemberTicketRef {
   id: number;
@@ -436,6 +464,7 @@ export interface ProjectManagerReport {
   cycleTimeExcludedCount: number;
   completionFallbackCount: number;
   flowHistory: FlowHistoryCoverage;
+  delivery?: import("@/core/domain/delivery-report").DeliveryReport;
   generatedAt: string;
 }
 

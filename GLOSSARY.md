@@ -121,3 +121,11 @@ A confirmed defect rate, escaped defect rate, or rework effort ratio shown as un
 
 **Pending duration**:
 The summed, range-clipped residence time a Task or Bug spends in the Pending CFD stage across repeat visits. It is labelled “Time in Pending — not a blocker signal”; it does not infer blocking or cause.
+# Phase 5 terms
+
+**On-time development delivery**: first Task/Bug dev-complete transition in range, credited to the owner at the event. Baseline compares with the original effective deadline reconstructed at first In Progress; current-deadline proxy is separate and never combined.
+
+**Deadline slippage**: latest effective deadline minus original reconstructed deadline in calendar days; a missed item extended later remains late against baseline.
+
+**Member quality cohort**: first-pass, rework, and reopen signals credited to the owner at the relevant QC or completion event, shown with sample size and low-confidence disclosure rather than rankings or blame.
+

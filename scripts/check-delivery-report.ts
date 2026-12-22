@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { computeDeliveryReport } from "@/core/domain/delivery-report";
+import type { NormalizedEvent } from "@/core/domain/normalized-event";
+import type { WorkPackage } from "@/core/domain/types";
+const wp = (id: number, deadline?: string): WorkPackage => ({ id, subject: `T${id}`, type: "Task", status: "Closed", statusLabel: "Done", priority: "Normal", project: "P", assignee: "A", author: "A", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-10T00:00:00Z", percentDone: 100, customField25: deadline });
+const e = (wpId: number, at: string, after: string, kind: "status" | "deadline" = "status"): NormalizedEvent => ({ activityId: Number(at.slice(-2)), version: 1, wpId, occurredAt: at, kind, before: null, after, actor: { state: "known", id: 1, name: "A", href: "" }, provenance: { source: "activity-raw-text", mappingVersion: "fixture" }, ...(kind === "deadline" ? { deadlineField: "releaseDev" as const } : {}) });
+const items = [wp(23, "2026-01-20"), wp(17)];
+const normalized = new Map<number, readonly NormalizedEvent[]>([[23, [e(23, "2026-01-02T00:00:00Z", "2026-01-20", "deadline"), e(23, "2026-01-03T00:00:00Z", "In Progress"), e(23, "2026-01-20T12:00:00Z", "2026-01-25", "deadline"), e(23, "2026-01-26T12:00:00Z", "Done")]], [17, [e(17, "2026-01-03T00:00:00Z", "In Progress"), e(17, "2026-01-05T00:00:00Z", "Done")]]]);
+const report = computeDeliveryReport(items, { from: "2026-01-01", to: "2026-01-31" }, normalized);
+assert.equal(report.baseline.n, 1); assert.equal(report.baseline.onTime, 0); assert.equal(report.proxy.n, 0); assert.equal(report.noDeadlineExcluded, 1); assert.equal(report.slippage.slippedItems, 1);
+console.log("delivery report fixtures passed: T23 baseline/proxy separation and slippage");

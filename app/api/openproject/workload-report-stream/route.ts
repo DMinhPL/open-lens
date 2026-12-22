@@ -16,7 +16,22 @@ export async function GET(request: Request) {
     const build = () => { const flow = computeFlowReport(accumulated, range as DateRange, history, coverage); return { workload: computeWorkloadExtensions(accumulated, statuses, flow), flow, legacyWorkloadTotal: computeOpenTaskBugWorkload(accumulated, "assignee", [], statuses).reduce((sum, entry) => sum + entry.taskCount + entry.bugCount, 0) }; };
     await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) send({ data: build(), receivedCount, totalCount, done: false }); }, signal);
     const historyItems = accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug");
-    const result = await getStatusHistoryForWorkPackages(historyItems, statuses, signal, ({ coverage: c }) => { coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false }); });
+    const historyController = new AbortController();
+    const abortHistory = () => historyController.abort(signal.reason);
+    signal.addEventListener("abort", abortHistory, { once: true });
+    const historyTimeout = setTimeout(() => historyController.abort("history timeout"), 120_000);
+    let rejectHistoryTimeout: ReturnType<typeof setTimeout> | undefined;
+    let result: Awaited<ReturnType<typeof getStatusHistoryForWorkPackages>>;
+    try {
+      result = await Promise.race([
+        getStatusHistoryForWorkPackages(historyItems, statuses, historyController.signal, ({ coverage: c }) => { coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false }); }),
+        new Promise<never>((_, reject) => { rejectHistoryTimeout = setTimeout(() => reject(new Error("Workload history timed out")), 120_000); }),
+      ]);
+    } finally {
+      clearTimeout(historyTimeout);
+      if (rejectHistoryTimeout) clearTimeout(rejectHistoryTimeout);
+      signal.removeEventListener("abort", abortHistory);
+    }
     const c = result.coverage; history = result.history; coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
   });
 }

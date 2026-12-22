@@ -261,6 +261,10 @@ npx tsc --noEmit  # type check
 docker compose up --build   # http://localhost:9999, reads .env
 ```
 
+## Phase 5
+
+Manager-only member detail now includes owner-at-event credit, on-time baseline versus current-deadline proxy, deadline slippage, unavailable-item disclosure, and neutral member quality cohorts. Team overview delivery cards show baseline/proxy and slippage without ranking members; overdue open work remains separate.
+
 ## 11. Scripts
 
 | Script | Purpose |

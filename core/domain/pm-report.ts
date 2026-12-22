@@ -21,6 +21,8 @@ import type {
 } from "@/core/domain/types";
 import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
 import { resolveCompletionDate } from "@/core/domain/completion";
+import { computeDeliveryReport } from "@/core/domain/delivery-report";
+import type { NormalizedEvent } from "@/core/domain/normalized-event";
 
 /** Builds the compact read model consumed by Project Manager mode. */
 export function computeProjectManagerReport(
@@ -30,6 +32,7 @@ export function computeProjectManagerReport(
   range: DateRange,
   history: StatusHistoryById = new Map(),
   historyCoverage?: HistoryCoverage,
+  normalized: ReadonlyMap<number, readonly NormalizedEvent[]> = new Map(),
 ): ProjectManagerReport {
   const flowWorkPackages = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
   const loaded = flowWorkPackages.filter((wp) => history.has(wp.id)).length;
@@ -81,6 +84,7 @@ export function computeProjectManagerReport(
       aborted,
       terminal,
     },
+    delivery: computeDeliveryReport(workPackages, range, normalized),
     generatedAt: new Date().toISOString(),
   };
 }

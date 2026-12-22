@@ -39,13 +39,18 @@ export async function fetchConcurrently<T>(
         const abort = () => controller.abort(options.signal?.reason);
         options.signal?.addEventListener("abort", abort, { once: true });
         let timeout: ReturnType<typeof setTimeout> | undefined;
+        let timedOut = false;
         try {
-          if (options.timeoutMs !== undefined) timeout = setTimeout(() => controller.abort("timeout"), options.timeoutMs);
+          if (options.timeoutMs !== undefined) timeout = setTimeout(() => { timedOut = true; controller.abort("timeout"); }, options.timeoutMs);
           const value = await fetchOne(item, controller.signal);
-          outcomes[index] = { status: "ok", item, value };
+          outcomes[index] = timedOut ? { status: "failed", item, error: new Error("Fetch timed out") } : { status: "ok", item, value };
           break;
         } catch (error) {
           lastError = error;
+          if (timedOut) {
+            outcomes[index] = { status: "failed", item, error: new Error("Fetch timed out") };
+            break;
+          }
           if (options.signal?.aborted) {
             outcomes[index] = { status: "aborted", item, error };
             break;

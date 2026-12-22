@@ -49,11 +49,11 @@ export async function GET(request: Request) {
     const [members, statuses] = await Promise.all([getProjectMembers(projectId), getStatuses()]);
 
     const accumulated: WorkPackage[] = [];
-    let history: StatusHistoryById = new Map();
+    let history: StatusHistoryById = new Map(); let normalized = new Map<number, readonly import("@/core/domain/normalized-event").NormalizedEvent[]>();
     let historyCoverage: HistoryCoverage | undefined;
     const shouldEmit = createThrottle(THROTTLE_MS);
 
-    const buildReport = () => computeProjectManagerReport(accumulated, members, statuses, range, history, historyCoverage);
+    const buildReport = () => computeProjectManagerReport(accumulated, members, statuses, range, history, historyCoverage, normalized);
 
     await getWorkPackagesForProjectChunked(
       projectId,
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
       if (!signal.aborted) send({ ...progress, data: buildReport(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false });
     });
     history = historyResult.history;
+    normalized = historyResult.normalized as typeof normalized;
     historyCoverage = historyResult.coverage;
 
     // Always send a final, complete frame: the last page may have been skipped by the throttle.

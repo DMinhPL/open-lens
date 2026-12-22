@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -182,7 +183,7 @@ export function MemberBreakdownTable({ members, loading, asOf }: MemberBreakdown
               members.map((member) => (
                 <TableRow key={`${member.memberId}-${member.memberName}`} className="member-breakdown-table__row">
                   <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--member font-medium">
-                    {member.memberName}
+                    <Link href={`/pm/members/${encodeURIComponent(member.memberName)}`} className="hover:underline">{member.memberName}</Link>
                   </TableCell>
                   {[...TYPE_COLUMNS, ...STATUS_COLUMNS].map((column) => (
                     <TableCell
