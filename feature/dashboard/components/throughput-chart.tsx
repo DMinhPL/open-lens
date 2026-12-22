@@ -72,7 +72,8 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
             <div className="throughput-chart__help-text space-y-2 text-sm text-muted-foreground">
               <p>
                 Weeks run Monday to Sunday (Asia/Ho_Chi_Minh), the same weeks as Flow Analytics. A ticket counts in
-                the week it last entered a completed status, from its status history.
+                the week its final unbroken run of completed statuses began, from its status history (moving from
+                Developed to Done does not restart it).
               </p>
               <p>
                 Lighter bars are partial weeks: the selected range starts or ends mid-week, or the week is not over

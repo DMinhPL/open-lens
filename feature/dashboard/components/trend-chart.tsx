@@ -87,8 +87,9 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
                 or quarterly depending on the length of the selected range.
               </p>
               <p>
-                The completion date is when the ticket last entered a completed status, read from its status
-                history; without history it falls back to the last update. Hollow points and dashed lines mark a
+                The completion date is the start of the ticket&apos;s final unbroken run of completed statuses, read
+                from its status history (moving from Developed to Done does not restart it). Without history it falls
+                back to the closed date, or the last update. Hollow points and dashed lines mark a
                 partial period: cut by the selected range, or not over yet.
               </p>
               <p>This chart measures output volume, not how long each ticket took.</p>

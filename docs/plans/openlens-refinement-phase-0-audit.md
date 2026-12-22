@@ -312,7 +312,31 @@ Knowns: `hoh2n3` and `w6lgpp` are done; `hq2d1g` is in review (browser check pen
 - All offline checks, `tsc` and `eslint` pass.
 - The UI has not been checked in a browser.
 
-## 12. Limitations
+## 12. Phase 5 results (2026-12-22, R11)
+
+**GLOSSARY (P11, D7).**
+- **Completion date** is now the start of the final uninterrupted completed run, which matches `resolveCompletionDate` and **Cycle time**.
+- New entry **Development completion (delivery)**: the first in-range event into Developed or Done (Task) or Resolved (Bug), used only by Team delivery reliability.
+- **Lead time**, **Cycle time**, **History coverage** and **Outflow / throughput** now state the Phase 3–4 rules: what is excluded, the exact In Progress start, nearest-rank percentiles, Task/Bug-only coverage, and Monday local weeks.
+
+**Help text.**
+- Trend and Throughput say "final unbroken run of completed statuses" instead of "last entered a completed status".
+- The Trend fallback names the closed date before the last update.
+- Burnup's "Completed" is defined as a per-day count that drops when a ticket is reopened.
+
+**UI consistency.**
+- The P50/P85/n line now shows under the lead-time chart as well as the cycle-time chart.
+
+**Not changed:**
+- P6 (drill-down from cards) would be new functionality.
+- Delivery's completion window uses UTC day bounds (`delivery-report.ts`, `completion`) rather than local days. This was noted but not changed, because it is a business-rule change.
+
+**Tests and checks:**
+- New `scripts/check-refinement-phase5.ts` locks the GLOSSARY wording to `resolveCompletionDate`.
+- All offline checks, `tsc` and `eslint` pass.
+- The UI has not been checked in a browser.
+
+## 13. Limitations
 
 - Single project (PoPlay-CMS) and a single capture date. History is fetched as of today, so a later capture can differ.
 - Counts are scoped to what the read-only token can see; a 404 means not visible.

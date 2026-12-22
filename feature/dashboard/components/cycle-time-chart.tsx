@@ -162,7 +162,7 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
           </div>
         )}
       </CardContent>
-      {metric === "cycle" && data.length ? <p className="cycle-time-chart__percentiles px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
+      {data.length ? <p className="cycle-time-chart__percentiles px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
       {exclusionNotes.length ? <p className="cycle-time-chart__excluded-note px-6 pb-3 text-xs text-muted-foreground">Not shown: {exclusionNotes.join(" · ")}</p> : null}
 
       <Dialog open={selectedPoints !== null} onOpenChange={(open) => !open && setSelectedPoints(null)}>

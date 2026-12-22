@@ -30,7 +30,11 @@ The `/workload` population of Task, Bug, and User Story tickets in open, pending
 The `/workload` breakdown of the P2-02 WIP definition (started, unfinished, not cancelled, Task/Bug only) by current assignee, with Unassigned, start-not-observed, and User Story-not-covered reported explicitly.
 
 **Completion date**:
-The first verified status-history transition into the completed set (Done, Developed, Confirmed or Closed). If history is unavailable, a fallback is labelled estimated.
+The start of the final uninterrupted run of completed statuses (Done, Developed, Confirmed or Closed) in a ticket's status history, so a reopened ticket is dated by its last completion. Without history, the closed date (or last update) is used and labelled estimated.
+_Avoid_: first completion
+
+**Development completion (delivery)**:
+For Team delivery reliability only: the first status event in the selected range into Developed or Done for a Task, or into Resolved for a Bug. It measures when development finished, so it differs from **Completion date**.
 
 **Newly overdue**:
 Unfinished development work whose effective deadline crossed from not overdue on the prior local day to overdue on the selected local day, requiring historical evidence.
@@ -39,16 +43,19 @@ Unfinished development work whose effective deadline crossed from not overdue on
 An unfinished started ticket with no verified workflow-stage movement during the observation period. This is an exception signal, not a productivity score.
 
 **History coverage**:
-The count and state of Task/Bug history evidence loaded for a report (complete, partial, empty, denied, failed or unavailable). Unknown history is not fabricated.
+The count and state of Task/Bug history evidence loaded for a report (complete, partial, empty, denied, failed or unavailable). Failed history of other types, such as User Stories, does not affect it. Unknown history is not fabricated.
+
 **WIP (work in progress)**:
 The current count of unfinished Task/Bug work in the CFD bands (Backlog, Pending, In Progress, QC and explicitly reported unknown stage). WIP limits are not configured in Phase 2.
+
 **Aging**:
 Calendar time spent by current work in its CFD stage, or since the first observed start for work-item age. Flow warnings default to 7 days and critical flags to 14 days; unknown history is not shown as zero.
+
 **Lead time**:
-Calendar time from ticket creation to verified completion.
+Calendar time from a Task/Bug ticket's creation to its verified **Completion date**. Tickets with an estimated completion date, or completed before their creation date, are excluded and counted.
 
 **Cycle time**:
-Observed calendar time from the first In Progress transition to the final uninterrupted verified completion run. Tickets without both observations are excluded and counted.
+Observed calendar time from a Task/Bug ticket's first transition into the exact status In Progress to its verified **Completion date**. Tickets with no observed In Progress start, an estimated completion date, or a completion before the start are excluded and counted by reason. Lead and cycle time percentiles use the nearest-rank method.
 
 **Stage age**:
 Calendar elapsed time since the latest observed entry into the ticket's current CFD stage. Team defaults flag 7 days as warning and 14 days as critical; these are configurable, not universal.
@@ -75,7 +82,7 @@ Manager-mode `/pm/quality`, covering Bug inflow and unfinished Bug backlog by pr
 Use `unavailable — pending` when a Phase 4 metric is not built, and `unavailable — no data` when its required source or classification is absent (for example, no Bug-to-ticket link, Environment 0/88, or no rework-hour classification).
 
 **Outflow / throughput**:
-Distinct Task/Bug tickets whose resolved completion date falls in a reporting bucket.
+Distinct Task/Bug tickets whose resolved completion date falls in a reporting bucket. Weekly buckets are Monday-start Asia/Ho_Chi_Minh weeks; a week clipped by the range or not yet over is marked partial.
 
 **Reopened**:
 A ticket transitioning out of a completed status into a non-completed, non-cancelled status; event and distinct-ticket counts are reported separately.
