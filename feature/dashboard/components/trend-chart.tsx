@@ -17,6 +17,7 @@ interface TrendChartProps {
 
 export function TrendChart({ title, data, coverage }: TrendChartProps) {
   const ink = useChartInk();
+  const hasPartial = data.some((d) => d.partial);
 
   const chartData = {
     labels: data.map((d) => d.label),
@@ -26,11 +27,17 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
         data: data.map((d) => d.completed),
         borderColor: CHART_COLORS.blue,
         backgroundColor: `${CHART_COLORS.blue}26`,
-        pointBackgroundColor: CHART_COLORS.blue,
+        // Partial periods (clipped by the range or still in progress) get a hollow point and a dashed segment.
+        pointBackgroundColor: data.map((d) => (d.partial ? ink.surface : CHART_COLORS.blue)),
+        pointBorderColor: CHART_COLORS.blue,
         pointRadius: 3,
         borderWidth: 2,
         fill: true,
-        tension: 0.3,
+        tension: 0,
+        segment: {
+          borderDash: (context: { p0DataIndex: number; p1DataIndex: number }) =>
+            data[context.p0DataIndex]?.partial || data[context.p1DataIndex]?.partial ? [4, 4] : undefined,
+        },
       },
     ],
   };
@@ -40,7 +47,13 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
-      tooltip: ink.tooltip,
+      tooltip: {
+        ...ink.tooltip,
+        callbacks: {
+          title: (items: { dataIndex: number; label: string }[]) =>
+            items.map((item) => `${item.label}${data[item.dataIndex]?.partial ? " (partial period)" : ""}`),
+        },
+      },
     },
     scales: {
       x: {
@@ -67,17 +80,30 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
             title="Completion trend"
             description="Shows how many tickets were completed in each time bucket."
           >
-            <p className="trend-chart__help-text text-sm text-muted-foreground">
-              The horizontal axis follows the selected weekly, monthly, quarterly, or yearly
-              grouping. Rising values mean more tickets finished during that bucket; this
-              chart measures output volume, not how long each ticket took.
-            </p>
+            <div className="trend-chart__help-text space-y-2 text-sm text-muted-foreground">
+              <p>
+                Counts tickets of every type whose current status is completed (Developed, Done, Confirmed or
+                Closed), placed in the period they were completed. The bucket is weekly (Monday start), monthly
+                or quarterly depending on the length of the selected range.
+              </p>
+              <p>
+                The completion date is when the ticket last entered a completed status, read from its status
+                history; without history it falls back to the last update. Hollow points and dashed lines mark a
+                partial period: cut by the selected range, or not over yet.
+              </p>
+              <p>This chart measures output volume, not how long each ticket took.</p>
+            </div>
           </ChartHelpDialog>
         </CardAction>
       </CardHeader>
       <CardContent className="trend-chart__content h-64">
         <Line data={chartData} options={options} />
       </CardContent>
+      {hasPartial ? (
+        <p className="trend-chart__partial-note px-6 pb-4 text-xs text-muted-foreground">
+          Hollow points: partial period (cut by the range or still in progress).
+        </p>
+      ) : null}
     </Card>
   );
 }

@@ -20,6 +20,7 @@ import { DUMMY_STATUS_NAMES } from "@/core/colors/status-colors";
 import { getDateRangeBounds, getTrendGranularity, isWithinDateRange } from "@/core/domain/date-range";
 import { addLocalDays, formatLocalDate, localDateLabel, startOfLocalDay } from "@/core/domain/local-time";
 import { isCompletedStatus, resolveCompletionDate } from "@/core/domain/completion";
+import { localWeekBuckets } from "@/core/domain/week-buckets";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -131,9 +132,18 @@ const TREND_BUCKETS: Record<
 /**
  * Completed tickets per week/month/quarter across the selected range; the bucket size comes from
  * the range length (see `getTrendGranularity`). Edge buckets are clipped to the range, so a
- * partial first or last bucket only counts completions inside the range.
+ * partial first or last bucket only counts completions inside the range; such buckets, and the one
+ * still in progress, are flagged `partial`.
+ *
+ * Each ticket is dated by its verified completion (start of the final completed run in `history`),
+ * falling back to closedAt/updatedAt only when there is no history for it (C3, decision D3).
  */
-export function computeTrend(workPackages: WorkPackage[], range: DateRange): TrendPoint[] {
+export function computeTrend(
+  workPackages: WorkPackage[],
+  range: DateRange,
+  history: StatusHistoryById = new Map(),
+  now: Date = new Date(),
+): TrendPoint[] {
   const { start, end } = getDateRangeBounds(range);
   const bucket = TREND_BUCKETS[getTrendGranularity(range)];
   const points: TrendPoint[] = [];
@@ -147,7 +157,9 @@ export function computeTrend(workPackages: WorkPackage[], range: DateRange): Tre
         workPackages,
         bucketStart < start ? start : bucketStart,
         bucketEnd > end ? end : bucketEnd,
+        history,
       ),
+      partial: bucketStart < start || bucketEnd > end || bucketEnd > now,
     });
   }
 
@@ -312,20 +324,23 @@ export function computeCumulativeFlow(workPackages: WorkPackage[], range: DateRa
   }));
 }
 
-/** Completed Task/Bug tickets grouped into seven-day buckets from the start of the selected range. */
+/**
+ * Completed Task/Bug tickets per Monday-start local calendar week (decision D4), the same weeks as
+ * Flow Analytics. Weeks clipped by the range, or still in progress, are flagged `partial`.
+ */
 export function computeWeeklyThroughput(
   workPackages: WorkPackage[],
-  range: DateRange, history: StatusHistoryById = new Map(),
+  range: DateRange,
+  history: StatusHistoryById = new Map(),
+  now: Date = new Date(),
 ): ThroughputPoint[] {
   const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
-  const { start, end } = getDateRangeBounds(range);
-  const now = new Date();
-  const points: ThroughputPoint[] = [];
-  for (let bucketStart = start; bucketStart < end && bucketStart <= now; bucketStart = addDays(bucketStart, 7)) {
-    const bucketEnd = addDays(bucketStart, 7);
-    points.push({ label: localDateLabel(bucketStart), date: bucketStart.toISOString(), completedCount: closedInRange(relevant, bucketStart, bucketEnd > end ? end : bucketEnd, history) });
-  }
-  return points;
+  return localWeekBuckets(range, now).map((week) => ({
+    label: localDateLabel(week.start),
+    date: week.start.toISOString(),
+    completedCount: closedInRange(relevant, week.from, week.to, history),
+    partial: week.partial,
+  }));
 }
 
 function daysBetween(start: Date, end: Date): number {

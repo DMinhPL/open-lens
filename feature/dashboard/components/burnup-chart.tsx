@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { CHART_COLORS } from "@/core/colors/chart-theme";
 import type { BurnupPoint } from "@/core/domain/types";
+import { formatLocalDate } from "@/core/domain/local-time";
 import type { CoverageLabel } from "@/core/domain/coverage-label";
 
 interface BurnupChartProps {
@@ -18,6 +19,8 @@ interface BurnupChartProps {
 export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
   const ink = useChartInk();
   const scopeColor = CHART_COLORS.yellow;
+  const today = formatLocalDate(new Date());
+  const isToday = (point: BurnupPoint | undefined) => Boolean(point && formatLocalDate(new Date(point.date)) === today);
 
   const chartData = {
     labels: data.map((d) => d.label),
@@ -55,7 +58,20 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
         position: "bottom" as const,
         labels: { color: ink.text, boxWidth: 12, font: { size: 11 } },
       },
-      tooltip: ink.tooltip,
+      tooltip: {
+        ...ink.tooltip,
+        callbacks: {
+          title: (items: { dataIndex: number; label: string }[]) =>
+            items.slice(0, 1).map((item) => `${item.label}${isToday(data[item.dataIndex]) ? " (today, so far)" : ""}`),
+          footer: (items: { dataIndex: number }[]) => {
+            const point = data[items[0]?.dataIndex ?? -1];
+            if (!point) return "";
+            const remaining = point.total - point.completed;
+            const share = point.total > 0 ? Math.round((point.completed / point.total) * 100) : 0;
+            return `Remaining: ${remaining} · ${share}% of scope completed`;
+          },
+        },
+      },
     },
     scales: {
       x: {
@@ -86,6 +102,7 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
               <p><strong className="burnup-chart__help-term text-foreground">Total scope</strong> increases when Tasks or Bugs are added.</p>
               <p><strong className="burnup-chart__help-term text-foreground">Completed</strong> increases as those tickets finish.</p>
               <p>The gap between the lines is remaining scope. A narrowing gap indicates convergence toward completion.</p>
+              <p>Each point is the end of that day, from status history. The last point is today, so it is still partial.</p>
             </div>
           </ChartHelpDialog>
         </CardAction>

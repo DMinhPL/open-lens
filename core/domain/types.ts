@@ -50,6 +50,8 @@ export interface TrendPoint {
   label: string;
   periodStart: string; // ISO date
   completed: number;
+  /** The range clips this bucket, or it has not ended yet. */
+  partial?: boolean;
 }
 
 export interface StatusBreakdown {
@@ -83,8 +85,10 @@ export interface BurnupPoint {
 
 export interface ThroughputPoint {
   label: string;
-  date: string; // ISO date, start of the weekly bucket (UTC)
+  date: string; // ISO date: Monday 00:00 Asia/Ho_Chi_Minh of the week
   completedCount: number;
+  /** The range clips this week, or it has not ended yet. */
+  partial: boolean;
 }
 
 export interface CycleTimePoint {

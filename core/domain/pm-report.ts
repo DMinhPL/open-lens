@@ -64,7 +64,7 @@ export function computeProjectManagerReport(
     ),
     statusBreakdown: computeStatusBreakdown(workPackages, getStatusNames(statuses)),
     typeBreakdown: computeTypeBreakdown(workPackages),
-    trend: computeTrend(workPackages, range),
+    trend: computeTrend(workPackages, range, history),
     burnup: computeBurnup(workPackages, range, history),
     cfd: computeCumulativeFlow(workPackages, range, history),
     throughput: computeWeeklyThroughput(workPackages, range, history),

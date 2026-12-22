@@ -12,6 +12,7 @@ import {
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CFD_STAGES, type CfdStage } from "@/core/domain/cfd-stages";
+import { formatLocalDate } from "@/core/domain/local-time";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { CfdPoint } from "@/core/domain/types";
 import type { CoverageLabel } from "@/core/domain/coverage-label";
@@ -79,9 +80,10 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
                 ))}
               </dl>
               <p className="cfd-chart__approximation-note rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                Approximate: historical points use each ticket&apos;s current status, not its
-                status on that date, because OpenProject does not provide structured bulk
-                status-transition history.
+                Each day shows every Task and Bug in the stage it was in at the end of that day,
+                reconstructed from its status history. A ticket whose history could not be read
+                uses its current status on every past day, so those days are approximate. The last
+                day is today and is still partial.
               </p>
             </div>
           </ChartHelpDialog>
@@ -129,13 +131,19 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
                       padding: ink.tooltip.padding,
                     }}
                     labelStyle={{ color: ink.tooltip.titleColor }}
+                    labelFormatter={(label, payload) => {
+                      const total = payload.reduce((sum, item) => sum + (typeof item.value === "number" ? item.value : 0), 0);
+                      const last = data.at(-1);
+                      const today = last && label === last.label && formatLocalDate(new Date(last.date)) === formatLocalDate(new Date());
+                      return `${label}${today ? " (today, so far)" : ""} · ${total} tickets shown`;
+                    }}
                     itemStyle={{ color: ink.tooltip.bodyColor }}
                   />
                   {shownStages(STACKING_ORDER).filter((stage) => visibleStages.has(stage.key))
                     .map((stage) => (
                       <Area
                         key={stage.key}
-                        type="monotone"
+                        type="linear"
                         dataKey={stage.key}
                         name={stage.label}
                         stackId="cfd"

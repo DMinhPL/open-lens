@@ -254,7 +254,39 @@ Knowns: `hoh2n3` and `w6lgpp` are done; `hq2d1g` is in review (browser check pen
 - All 23 offline checks, `tsc` and `eslint` pass.
 - The UI has not been checked in a browser.
 
-## 10. Limitations
+## 10. Phase 3 results (2026-12-22, R6–R8)
+
+**R6: Trend (C3, D3).**
+- `computeTrend` takes optional `history`/`now`, and `pm-report` passes the history.
+- Completions are dated by the start of the final completed run. Without history they fall back to closedAt/updatedAt; the single-user dashboard has no history, so it behaves as before.
+- Titles are now "Completed per {week|month|quarter} — all work packages", and edge or in-progress buckets are flagged `partial`.
+
+**R7: Throughput (C4, D4).**
+- New `core/domain/week-buckets.ts` provides Monday-start Asia/Ho_Chi_Minh weeks clipped to the range, with `partial` flags.
+- `computeFlowReport` is CRITICAL-risk, so it was left untouched. A regression check locks the two charts to the same week starts and partial flags instead.
+
+**R8: Presentation (P2–P4).**
+- No smoothing: Trend `tension` is 0 and the CFD uses linear areas.
+- Partial periods are marked: hollow points and dashed segments on Trend, lighter bars on Throughput, each with a note.
+- Tooltips:
+  - Burnup shows the remaining count and the % of scope completed.
+  - CFD shows the total.
+  - Both mark today as "so far".
+- The stale CFD "current status" and Trend "yearly" help text was rewritten.
+
+| Live check (PoPlay-CMS, 22 Sep–22 Dec) | Before | After |
+|---|---|---|
+| Trend, weeks of 7 Dec / 14 Dec | 102 / 105 | 21 / 65 (completions spread over their real weeks from 19 Oct) |
+| Trend total | 296 | 296 |
+| Throughput weeks | 7-day buckets from Tue 22 Sep | Monday weeks, 14 buckets, first and current partial |
+| Throughput = Flow Analytics outflow, per week | not comparable | 14 / 14 weeks equal (total 177) |
+
+**Tests and checks:**
+- New `scripts/check-refinement-phase3.ts`.
+- All 24 offline checks, `tsc` and `eslint` pass.
+- The UI has not been checked in a browser.
+
+## 11. Limitations
 
 - Single project (PoPlay-CMS) and a single capture date. History is fetched as of today, so a later capture can differ.
 - Counts are scoped to what the read-only token can see; a 404 means not visible.

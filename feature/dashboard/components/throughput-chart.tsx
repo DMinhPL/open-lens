@@ -17,13 +17,15 @@ interface ThroughputChartProps {
 
 export function ThroughputChart({ title, data, coverage }: ThroughputChartProps) {
   const ink = useChartInk();
+  const hasPartial = data.some((point) => point.partial);
   const chartData = {
     labels: data.map((point) => point.label),
     datasets: [
       {
         label: "Completed",
         data: data.map((point) => point.completedCount),
-        backgroundColor: CHART_COLORS.aqua,
+        // Partial weeks (cut by the range or still in progress) are drawn lighter.
+        backgroundColor: data.map((point) => (point.partial ? `${CHART_COLORS.aqua}66` : CHART_COLORS.aqua)),
         borderRadius: 4,
         maxBarThickness: 40,
       },
@@ -34,7 +36,13 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
-      tooltip: ink.tooltip,
+      tooltip: {
+        ...ink.tooltip,
+        callbacks: {
+          title: (items: { dataIndex: number; label: string }[]) =>
+            items.map((item) => `Week of ${item.label}${data[item.dataIndex]?.partial ? " (partial week)" : ""}`),
+        },
+      },
     },
     scales: {
       x: {
@@ -59,13 +67,19 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
         <CardAction className="throughput-chart__help-action">
           <ChartHelpDialog
             title="Weekly throughput"
-            description="Shows how many Tasks and Bugs were completed in each seven-day bucket."
+            description="Shows how many Tasks and Bugs were completed in each calendar week."
           >
-            <p className="throughput-chart__help-text text-sm text-muted-foreground">
-              Taller bars mean more work finished during that interval. Use the pattern across
-              buckets to judge delivery consistency; throughput measures quantity and does not
-              show how long individual tickets took.
-            </p>
+            <div className="throughput-chart__help-text space-y-2 text-sm text-muted-foreground">
+              <p>
+                Weeks run Monday to Sunday (Asia/Ho_Chi_Minh), the same weeks as Flow Analytics. A ticket counts in
+                the week it last entered a completed status, from its status history.
+              </p>
+              <p>
+                Lighter bars are partial weeks: the selected range starts or ends mid-week, or the week is not over
+                yet, so they cover fewer days.
+              </p>
+              <p>Throughput measures quantity; it does not show how long individual tickets took.</p>
+            </div>
           </ChartHelpDialog>
         </CardAction>
       </CardHeader>
@@ -78,6 +92,11 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
           </div>
         )}
       </CardContent>
+      {hasPartial ? (
+        <p className="throughput-chart__partial-note px-6 pb-4 text-xs text-muted-foreground">
+          Lighter bars: partial week (cut by the range or still in progress).
+        </p>
+      ) : null}
     </Card>
   );
 }

@@ -71,9 +71,9 @@ function completionRateDescription(overview: ProjectOverviewStats | undefined): 
 }
 
 const TREND_TITLES: Record<TrendGranularity, string> = {
-  week: "Completed per week",
-  month: "Completed per month",
-  quarter: "Completed per quarter",
+  week: "Completed per week — all work packages",
+  month: "Completed per month — all work packages",
+  quarter: "Completed per quarter — all work packages",
 };
 
 /** Project Manager mode backed by a compact, server-computed report. */
