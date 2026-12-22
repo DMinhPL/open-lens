@@ -7,9 +7,11 @@ interface StatCardProps {
   value: number | string;
   icon: LucideIcon;
   className?: string;
+  /** Short scope or formula line under the value (population, numerator/denominator). */
+  description?: string;
 }
 
-export function StatCard({ title, value, icon: Icon, className }: StatCardProps) {
+export function StatCard({ title, value, icon: Icon, className, description }: StatCardProps) {
   return (
     <Card className={cn("stat-card", className)}>
       <CardHeader className="stat-card__header flex flex-row items-center justify-between space-y-0 pb-2">
@@ -18,6 +20,7 @@ export function StatCard({ title, value, icon: Icon, className }: StatCardProps)
       </CardHeader>
       <CardContent>
         <div className="stat-card__value text-2xl font-bold">{value}</div>
+        {description ? <p className="stat-card__description mt-1 text-xs text-muted-foreground">{description}</p> : null}
       </CardContent>
     </Card>
   );

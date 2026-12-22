@@ -84,7 +84,7 @@ export function computeProjectManagerReport(
       aborted,
       terminal,
     },
-    delivery: computeDeliveryReport(workPackages, range, normalized),
+    delivery: computeDeliveryReport(workPackages, range, normalized, statuses),
     generatedAt: new Date().toISOString(),
   };
 }

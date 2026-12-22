@@ -1,7 +1,7 @@
 import { getStatusGroup, canBeOverdue } from "@/core/domain/status-groups";
 import { isCompletedStatus } from "@/core/domain/completion";
-import { localDateStart, addLocalDays, effectiveDeadline } from "@/core/domain/local-time";
-import { stageAge, stageTransitions } from "@/core/domain/lifecycle";
+import { localDateStart, addLocalDays } from "@/core/domain/local-time";
+import { effectiveDeadlineAt as deadlineAt, stageAge, stageTransitions } from "@/core/domain/lifecycle";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import type { OpenProjectStatus, StatusHistoryById, WorkPackage } from "@/core/domain/types";
 
@@ -32,41 +32,6 @@ function statusAtInstant(history: readonly { at: string; status: string }[], ins
     status = transition.status;
   }
   return status;
-}
-
-function deadlineAt(wp: WorkPackage, events: readonly NormalizedEvent[], instant: Date): { value: string | null; evidence: "history" | "current-only" | "uncertain" } {
-  const deadlineEvents = events.filter((event) => event.kind === "deadline").sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-  let releaseDev: string | null | undefined;
-  let dueDate: string | null | undefined;
-  let hasHistory = false;
-  let uncertain = false;
-  for (const event of deadlineEvents) {
-    const eventTime = new Date(event.occurredAt).getTime();
-    if (event.deadlineUncertain && eventTime <= instant.getTime()) uncertain = true;
-    if (eventTime <= instant.getTime() && event.deadlineField) {
-      hasHistory = true;
-      if (event.deadlineField === "releaseDev") releaseDev = event.after;
-      else dueDate = event.after;
-    }
-  }
-  // Before a field's first observed change, use its before value when present. If the
-  // first event is still in the future and has no before value ("set to X"), the
-  // field was empty at the instant; do not fall back to the current work package.
-  for (const field of ["releaseDev", "dueDate"] as const) {
-    const value = field === "releaseDev" ? releaseDev : dueDate;
-    if (value === undefined) {
-      const first = deadlineEvents.find((event) => event.deadlineField === field);
-      if (first) {
-        const firstTime = new Date(first.occurredAt).getTime();
-        hasHistory = true;
-        const prior = firstTime > instant.getTime() ? null : first.before;
-        if (field === "releaseDev") releaseDev = prior;
-        else dueDate = prior;
-      }
-    }
-  }
-  const value = effectiveDeadline({ customField25: releaseDev === undefined ? wp.customField25 : releaseDev, dueDate: dueDate === undefined ? wp.dueDate : dueDate });
-  return { value, evidence: uncertain ? "uncertain" : hasHistory ? "history" : "current-only" };
 }
 
 function overdueAt(deadline: string | null, status: string | undefined, statuses: OpenProjectStatus[] | null | undefined, instant: Date): boolean {

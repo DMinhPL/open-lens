@@ -17,7 +17,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, CheckCircle2, CircleDot, Users } from "lucide-react";
 import { formatDateRangeLabel, getTrendGranularity } from "@/core/domain/date-range";
-import type { TrendGranularity } from "@/core/domain/types";
+import type { ProjectOverviewStats, TrendGranularity } from "@/core/domain/types";
+import { formatDeliveryRate } from "@/core/domain/delivery-report";
 import { completionFallbackLabel, flowHistoryCoverageLabel } from "@/core/domain/coverage-label";
 import { StreamStatus } from "@/components/streaming/stream-status";
 
@@ -59,6 +60,15 @@ const CycleTimeChart = dynamic(
     ),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
+
+/** Numerator and denominator behind the Completion rate card. */
+function completionRateDescription(overview: ProjectOverviewStats | undefined): string | undefined {
+  if (!overview) return undefined;
+  const eligible = overview.totalCount - overview.cancelledCount;
+  return eligible === 0
+    ? "No tickets outside Cancelled yet"
+    : `${overview.doneCount} done / ${eligible} tickets (${overview.cancelledCount} cancelled excluded)`;
+}
 
 const TREND_TITLES: Record<TrendGranularity, string> = {
   week: "Completed per week",
@@ -112,24 +122,99 @@ export default function PmPage() {
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="pm-page__overview-skeleton h-24" />)
         ) : (
           <>
-            <StatCard className="pm-page__stat pm-page__stat--team-members" title="Team members" value={report?.overview.memberCount ?? 0} icon={Users} />
-            <StatCard className="pm-page__stat pm-page__stat--open-tickets" title="Open tickets" value={report?.overview.openCount ?? 0} icon={CircleDot} />
+            <StatCard className="pm-page__stat pm-page__stat--team-members" title="Team members" value={report?.overview.memberCount ?? 0} icon={Users} description="Project roster in OpenProject, not active contributors" />
+            <StatCard className="pm-page__stat pm-page__stat--open-tickets" title="Open tickets" value={report?.overview.openCount ?? 0} icon={CircleDot} description="Status exactly Open, all ticket types" />
             <StatCard
               title="Overdue tickets"
               value={report?.overview.overdueCount ?? 0}
               icon={AlertTriangle}
+              description="Development overdue: Open, Pending or In Progress past its deadline, all types"
               className={`pm-page__stat pm-page__stat--overdue ${((report?.overview.overdueCount ?? 0) > 0) ? "border-amber-300 dark:border-amber-800" : ""}`}
             />
             <StatCard
               title="Completion rate"
-              value={report?.overview.completionRate == null ? "—" : `${report.overview.completionRate}%`}
+              value={report?.overview.completionRate == null ? "N/A" : `${report.overview.completionRate}%`}
               icon={CheckCircle2}
+              description={completionRateDescription(report?.overview)}
               className="pm-page__stat pm-page__stat--completion-rate"
             />
           </>
         )}
       </section>
-      <Card className="pm-page__delivery-reliability" aria-label="Team delivery reliability"><CardHeader className="pm-page__section-header pm-page__delivery-reliability-header"><CardTitle className="pm-page__section-title pm-page__delivery-reliability-title text-sm">Team delivery reliability</CardTitle></CardHeader><CardContent className="pm-page__section-content pm-page__delivery-reliability-content grid gap-1 text-sm"><p>Baseline on-time: {report?.delivery?.baseline.unavailable ? "unavailable" : `${report?.delivery?.baseline.onTime ?? 0} / ${report?.delivery?.baseline.n ?? 0}`}</p><p>On-time vs current deadline (proxy): {report?.delivery?.proxy.unavailable ? "unavailable" : `${report?.delivery?.proxy.onTime ?? 0} / ${report?.delivery?.proxy.n ?? 0}`}</p><p>No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}</p><p>Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery?.slippage.medianSlipDays ?? "-"} days</p><p className="pm-page__delivery-reliability-note text-xs text-muted-foreground">Overdue open work is reported separately: {report?.delivery?.overdueOpen ?? "-"}</p></CardContent></Card>
+      <Card className="pm-page__delivery-reliability" aria-label="Team delivery reliability">
+        <CardHeader className="pm-page__section-header pm-page__delivery-reliability-header">
+          <CardTitle className="pm-page__section-title pm-page__delivery-reliability-title text-sm">Team delivery reliability</CardTitle>
+          <CardAction className="pm-page__section-action pm-page__delivery-reliability-action">
+            <ChartHelpDialog
+              title="Team delivery reliability"
+              description={`How often the team finished development by the deadline, for Tasks and Bugs completed in ${rangeLabel}.`}
+            >
+              <div className="pm-page__delivery-reliability-help space-y-3 text-sm text-muted-foreground">
+                <p className="pm-page__delivery-reliability-help-intro">
+                  A Task counts as completed when it first reaches Developed or Done in the selected range; a Bug when it
+                  first reaches Resolved. The deadline is the Release Dev Date, or the due date when that is empty. A
+                  ticket is on time when it is completed on or before the end of its deadline day.
+                </p>
+                <ul className="pm-page__delivery-reliability-help-list list-disc space-y-2 pl-5">
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">Baseline on-time:</span>{" "}
+                    on-time / completed tickets (with the percentage), measured against the <em>original</em> deadline: the one
+                    in force when the ticket first moved to In Progress, reconstructed from its deadline-change history.
+                    A ticket that had no deadline at that moment, or whose deadline history is uncertain, is not in this
+                    group. &quot;N/A&quot; means no completed ticket qualified.
+                  </li>
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">On-time vs current deadline (proxy):</span>{" "}
+                    the same ratio, measured against today&apos;s deadline, for completed tickets that have no baseline: never
+                    seen In Progress, no deadline yet when work started, or uncertain deadline history. It is a separate group of
+                    tickets, not a second view of the baseline ones, so the two rates are not added together. It reads
+                    more favourably when deadlines were pushed back before completion.
+                  </li>
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">No deadline excluded:</span>{" "}
+                    completed tickets left out of both rates because they never had a Release Dev Date or due date.
+                  </li>
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">Slipped items:</span>{" "}
+                    completed tickets whose current deadline is later than the deadline in force when work started, i.e. the
+                    deadline was moved out by at least one day. Deadlines moved earlier are not counted. This measures
+                    deadline movement, not how late the work was finished.
+                  </li>
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">Median slip:</span>{" "}
+                    the middle number of calendar days those deadlines were moved, over slipped items only (with an even
+                    count, the lower of the two middle values). &quot;N/A&quot; means nothing slipped.
+                  </li>
+                  <li className="pm-page__delivery-reliability-help-item">
+                    <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">Development overdue — Tasks &amp; Bugs:</span>{" "}
+                    Tasks and Bugs in Open, Pending or In Progress whose deadline was before today. It is the Overdue
+                    tickets card&apos;s rule restricted to Tasks and Bugs, so the card is higher when User Stories are
+                    overdue. Tickets in QC, finished or cancelled are never overdue. It is a current snapshot, unaffected
+                    by the date range, and kept out of the rates above because the work is not finished.
+                  </li>
+                </ul>
+              </div>
+            </ChartHelpDialog>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="pm-page__section-content pm-page__delivery-reliability-content grid gap-1 text-sm">
+          <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--baseline">
+            Baseline on-time: {formatDeliveryRate(report?.delivery?.baseline)}
+          </p>
+          <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--proxy">
+            On-time vs current deadline (proxy): {formatDeliveryRate(report?.delivery?.proxy)}
+          </p>
+          <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--no-deadline">
+            No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}
+          </p>
+          <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--slippage">
+            Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery ? (report.delivery.slippage.medianSlipDays == null ? "N/A" : `${report.delivery.slippage.medianSlipDays} days`) : "-"}
+          </p>
+          <p className="pm-page__delivery-reliability-note text-xs text-muted-foreground">
+            Development overdue — Tasks &amp; Bugs (not part of the rates above): {report?.delivery?.overdueOpen ?? "-"}
+          </p>
+        </CardContent>
+      </Card>
 
       <Card className="pm-page__workload">
         <CardHeader className="pm-page__section-header pm-page__workload-header">

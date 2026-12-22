@@ -123,7 +123,9 @@ A confirmed defect rate, escaped defect rate, or rework effort ratio shown as un
 The summed, range-clipped residence time a Task or Bug spends in the Pending CFD stage across repeat visits. It is labelled “Time in Pending — not a blocker signal”; it does not infer blocking or cause.
 # Phase 5 terms
 
-**On-time development delivery**: first Task/Bug dev-complete transition in range, credited to the owner at the event. Baseline compares with the original effective deadline reconstructed at first In Progress; current-deadline proxy is separate and never combined.
+**On-time development delivery**: first Task/Bug dev-complete transition in range, credited to the owner at the event. Baseline compares with the original effective deadline reconstructed at first In Progress from deadline-change history (never today's value). A ticket with no deadline at that moment, or with uncertain deadline history, is proxy-only: the current-deadline proxy is a separate cohort and never combined. Rates show on-time / eligible with a percentage, and N/A when nobody is eligible.
+
+**Development overdue — Tasks & Bugs**: the Overdue tickets rule (Open, Pending or In Progress group, effective deadline before the local today) restricted to Task and Bug. QC-stage, completed and cancelled work is never overdue. Shown in the delivery panel; per member it uses the current assignee.
 
 **Deadline slippage**: latest effective deadline minus original reconstructed deadline in calendar days; a missed item extended later remains late against baseline.
 

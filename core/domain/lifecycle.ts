@@ -2,7 +2,49 @@ import { resolveCompletionDate } from "@/core/domain/completion";
 import { getCfdStage, type CfdStage } from "@/core/domain/cfd-stages";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import type { DateRange, StageTransition, StatusHistoryById, WorkPackage } from "@/core/domain/types";
-import { localDateStart } from "@/core/domain/local-time";
+import { effectiveDeadline, localDateStart } from "@/core/domain/local-time";
+
+/** How the deadline at an instant was established: from deadline-change events, the current value only, or uncertain events. */
+export type DeadlineEvidence = "history" | "current-only" | "uncertain";
+
+/**
+ * The effective deadline (Release Dev Date, else due date) in force at `instant`, reconstructed from
+ * normalized deadline events. Before a field's first observed change its `before` value applies; when that
+ * first change lies after the instant and has no `before` ("set to X"), the field was empty at the instant,
+ * so the current work-package value is never used in its place. Only a field with no events at all falls
+ * back to its current value (evidence "current-only").
+ */
+export function effectiveDeadlineAt(wp: WorkPackage, events: readonly NormalizedEvent[], instant: Date): { value: string | null; evidence: DeadlineEvidence } {
+  const deadlineEvents = events.filter((event) => event.kind === "deadline").sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  let releaseDev: string | null | undefined;
+  let dueDate: string | null | undefined;
+  let hasHistory = false;
+  let uncertain = false;
+  for (const event of deadlineEvents) {
+    const eventTime = new Date(event.occurredAt).getTime();
+    if (event.deadlineUncertain && eventTime <= instant.getTime()) uncertain = true;
+    if (eventTime <= instant.getTime() && event.deadlineField) {
+      hasHistory = true;
+      if (event.deadlineField === "releaseDev") releaseDev = event.after;
+      else dueDate = event.after;
+    }
+  }
+  for (const field of ["releaseDev", "dueDate"] as const) {
+    const value = field === "releaseDev" ? releaseDev : dueDate;
+    if (value === undefined) {
+      const first = deadlineEvents.find((event) => event.deadlineField === field);
+      if (first) {
+        const firstTime = new Date(first.occurredAt).getTime();
+        hasHistory = true;
+        const prior = firstTime > instant.getTime() ? (first.before ?? null) : null;
+        if (field === "releaseDev") releaseDev = prior;
+        else dueDate = prior;
+      }
+    }
+  }
+  const value = effectiveDeadline({ customField25: releaseDev === undefined ? wp.customField25 : releaseDev, dueDate: dueDate === undefined ? wp.dueDate : dueDate });
+  return { value, evidence: uncertain ? "uncertain" : hasHistory ? "history" : "current-only" };
+}
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
