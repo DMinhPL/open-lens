@@ -44,13 +44,13 @@ export function TypeDonut({ data }: TypeDonutProps) {
   return (
     <Card className="type-donut">
       <CardHeader className="type-donut__header">
-        <CardTitle className="text-sm font-medium">Ticket type overview</CardTitle>
-        <CardAction>
+        <CardTitle className="type-donut__title text-sm font-medium">Ticket type overview</CardTitle>
+        <CardAction className="type-donut__help-action">
           <ChartHelpDialog
             title="Ticket type overview"
             description="Shows how the currently selected tickets are divided by type."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="type-donut__help-text text-sm text-muted-foreground">
               Each slice represents a ticket type such as Task, Bug, or User Story. Compare
               slice sizes to see which kinds of work dominate the selected scope.
             </p>
@@ -59,7 +59,7 @@ export function TypeDonut({ data }: TypeDonutProps) {
       </CardHeader>
       <CardContent className="type-donut__content h-64">
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No data</p>
+          <p className="type-donut__empty-state text-sm text-muted-foreground">No data</p>
         ) : (
           <Doughnut data={chartData} options={options} />
         )}

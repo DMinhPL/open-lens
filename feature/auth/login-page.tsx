@@ -48,15 +48,16 @@ export default function LoginPage() {
       </div>
       <Card className="login-page__card w-full max-w-sm">
         <CardHeader className="login-page__header items-center text-center">
-          <Telescope className="mb-2 size-8" />
-          <CardTitle>Connect to OpenProject</CardTitle>
-          <CardDescription>Enter your instance URL and API token to get started.</CardDescription>
+          <Telescope className="login-page__logo mb-2 size-8" />
+          <CardTitle className="login-page__title">Connect to OpenProject</CardTitle>
+          <CardDescription className="login-page__description">Enter your instance URL and API token to get started.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="login-page__content">
           <form className="login-page__form flex flex-col gap-4" onSubmit={onSubmit}>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="instanceUrl">Instance URL</Label>
+            <div className="login-page__field login-page__field--instance-url flex flex-col gap-2">
+              <Label htmlFor="instanceUrl" className="login-page__label">Instance URL</Label>
               <Input
+                className="login-page__input"
                 id="instanceUrl"
                 placeholder="https://your-domain.openproject.com"
                 value={instanceUrl}
@@ -64,9 +65,10 @@ export default function LoginPage() {
                 required
               />
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="apiToken">API token</Label>
+            <div className="login-page__field login-page__field--api-token flex flex-col gap-2">
+              <Label htmlFor="apiToken" className="login-page__label">API token</Label>
               <Input
+                className="login-page__input"
                 id="apiToken"
                 type="password"
                 placeholder="Your OpenProject API token"
@@ -75,10 +77,10 @@ export default function LoginPage() {
                 required
               />
             </div>
-            <Button type="submit" disabled={submitting} className="mt-2">
+            <Button type="submit" disabled={submitting} className="login-page__submit mt-2">
               {submitting ? "Connecting…" : "Connect"}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => router.push("/dashboard")}>
+            <Button type="button" variant="ghost" className="login-page__dummy-data" onClick={() => router.push("/dashboard")}>
               Continue with dummy data
             </Button>
           </form>

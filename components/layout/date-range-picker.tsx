@@ -167,16 +167,16 @@ export function DateRangePicker({ className }: Readonly<{ className?: string }>)
             className,
           )}
         >
-          <CalendarRange className="size-4 shrink-0 text-muted-foreground" />
+          <CalendarRange className="date-range-picker__icon size-4 shrink-0 text-muted-foreground" />
           {/* Default range is computed from "now", which can differ by a day between server and browser time zones. */}
-          <span className="min-w-0 flex-1 truncate text-left" suppressHydrationWarning>
+          <span className="date-range-picker__label min-w-0 flex-1 truncate text-left" suppressHydrationWarning>
             {label}
           </span>
-          <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+          <ChevronDownIcon className="date-range-picker__chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="date-range-picker__content w-auto max-w-[calc(100vw-2rem)] p-0">
-        <div className="flex flex-col md:flex-row">
+        <div className="date-range-picker__panel flex flex-col md:flex-row">
           <div className="date-range-picker__presets flex flex-wrap gap-1 border-b p-2 md:w-36 md:flex-col md:flex-nowrap md:border-r md:border-b-0">
             {LAST_MONTHS_PRESETS.map((months) =>
               renderPreset(
@@ -200,13 +200,13 @@ export function DateRangePicker({ className }: Readonly<{ className?: string }>)
             <div className="date-range-picker__months flex">
               <div className="date-range-picker__month date-range-picker__month--from">
                 {isDesktop ? (
-                  <span className="block px-3 pt-2 text-xs text-muted-foreground">From</span>
+                  <span className="date-range-picker__month-label block px-3 pt-2 text-xs text-muted-foreground">From</span>
                 ) : null}
                 <Calendar {...calendarProps} month={fromMonth} onMonthChange={setFromMonth} />
               </div>
               {isDesktop ? (
                 <div className="date-range-picker__month date-range-picker__month--to border-l">
-                  <span className="block px-3 pt-2 text-xs text-muted-foreground">To</span>
+                  <span className="date-range-picker__month-label block px-3 pt-2 text-xs text-muted-foreground">To</span>
                   <Calendar {...calendarProps} month={toMonth} onMonthChange={setToMonth} />
                 </div>
               ) : null}

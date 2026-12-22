@@ -61,7 +61,7 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
             title="Weekly throughput"
             description="Shows how many Tasks and Bugs were completed in each seven-day bucket."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="throughput-chart__help-text text-sm text-muted-foreground">
               Taller bars mean more work finished during that interval. Use the pattern across
               buckets to judge delivery consistency; throughput measures quantity and does not
               show how long individual tickets took.
@@ -83,5 +83,5 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`throughput-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

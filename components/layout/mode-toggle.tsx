@@ -83,7 +83,7 @@ export function ModeToggle() {
               className={cn(
                 "mode-toggle__led size-1.5 rounded-full transition-colors",
                 selected
-                  ? "bg-primary shadow-[0_0_6px] shadow-primary"
+                  ? "mode-toggle__led--on bg-primary shadow-[0_0_6px] shadow-primary"
                   : "bg-foreground/15",
               )}
             />

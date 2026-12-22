@@ -165,14 +165,14 @@ export default function WorkflowInstructionsPage() {
     <div className="workflow-instructions-page flex h-[calc(100vh-8rem)] items-start gap-4">
       <div className="workflow-instructions-page__form-column flex w-full max-w-xl shrink-0 flex-col gap-4">
         {!make.hasCredentials && (
-          <Card className="w-full border-amber-500/50 bg-amber-500/5">
-            <CardContent className="flex items-start gap-3 py-4">
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">Make.com isn&apos;t configured yet</p>
-                <p className="text-sm text-muted-foreground">
+          <Card className="workflow-instructions-page__config-warning w-full border-amber-500/50 bg-amber-500/5">
+            <CardContent className="workflow-instructions-page__config-warning-content flex items-start gap-3 py-4">
+              <AlertTriangle className="workflow-instructions-page__config-warning-icon mt-0.5 size-5 shrink-0 text-amber-600" />
+              <div className="workflow-instructions-page__config-warning-body flex flex-col gap-1">
+                <p className="workflow-instructions-page__config-warning-title text-sm font-medium">Make.com isn&apos;t configured yet</p>
+                <p className="workflow-instructions-page__config-warning-message text-sm text-muted-foreground">
                   Save your webhook URL and API key on the{" "}
-                  <Link href="/settings" className="font-medium underline underline-offset-2">
+                  <Link href="/settings" className="workflow-instructions-page__settings-link font-medium underline underline-offset-2">
                     Settings
                   </Link>{" "}
                   page before you can generate tasks.
@@ -183,21 +183,22 @@ export default function WorkflowInstructionsPage() {
         )}
 
         <Card className="workflow-instructions-page__form-card w-full overflow-visible ring-1 ring-foreground/10 shadow-lg shadow-primary/5">
-          <CardHeader className="items-center gap-3 text-center">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-primary to-primary/60 text-primary-foreground shadow-md shadow-primary/30">
+          <CardHeader className="workflow-instructions-page__form-header items-center gap-3 text-center">
+            <div className="workflow-instructions-page__form-icon flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-primary to-primary/60 text-primary-foreground shadow-md shadow-primary/30">
               <Sparkles className="size-6" />
             </div>
-            <CardTitle className="text-lg font-semibold">Generate tasks from a meeting</CardTitle>
-            <CardDescription className="text-balance">
+            <CardTitle className="workflow-instructions-page__form-title text-lg font-semibold">Generate tasks from a meeting</CardTitle>
+            <CardDescription className="workflow-instructions-page__form-description text-balance">
               Upload a meeting transcript and Make.com will automatically create the resulting tasks/tickets — no
               manual write-up needed.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="workflow-instructions-page__form-content">
             <form className="workflow-instructions-page__form flex flex-col gap-5" onSubmit={handleSubmit}>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="workflowTitle">Meeting title</Label>
+              <div className="workflow-instructions-page__field workflow-instructions-page__field--title flex flex-col gap-2">
+                <Label htmlFor="workflowTitle" className="workflow-instructions-page__label">Meeting title</Label>
                 <Input
+                  className="workflow-instructions-page__input"
                   id="workflowTitle"
                   placeholder="e.g. Sprint Planning – Jul 29"
                   value={title}
@@ -205,8 +206,8 @@ export default function WorkflowInstructionsPage() {
                 />
               </div>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="workflowFile">Meeting transcript</Label>
+              <div className="workflow-instructions-page__field workflow-instructions-page__field--file flex flex-col gap-2">
+                <Label htmlFor="workflowFile" className="workflow-instructions-page__label">Meeting transcript</Label>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -217,22 +218,22 @@ export default function WorkflowInstructionsPage() {
                   onDragLeave={() => setDragging(false)}
                   onDrop={handleFileDrop}
                   className={cn(
-                    "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+                    "workflow-instructions-page__dropzone flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
                     dragging
-                      ? "border-primary bg-primary/5"
+                      ? "workflow-instructions-page__dropzone--dragging border-primary bg-primary/5"
                       : "border-input hover:border-primary/50 hover:bg-muted/50",
                   )}
                 >
-                  <UploadCloud className="size-6 text-muted-foreground" />
-                  <p className="text-sm font-medium">Drag & drop, or click to browse</p>
-                  <p className="text-xs text-muted-foreground">Transcript file (.docx)</p>
+                  <UploadCloud className="workflow-instructions-page__dropzone-icon size-6 text-muted-foreground" />
+                  <p className="workflow-instructions-page__dropzone-title text-sm font-medium">Drag & drop, or click to browse</p>
+                  <p className="workflow-instructions-page__dropzone-hint text-xs text-muted-foreground">Transcript file (.docx)</p>
                 </button>
                 <Input
                   id="workflowFile"
                   type="file"
                   accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   ref={fileInputRef}
-                  className="hidden"
+                  className="workflow-instructions-page__file-input hidden"
                   onChange={(e) => {
                     const selected = e.target.files?.[0] ?? null;
                     if (selected && !isDocxFile(selected)) {
@@ -246,9 +247,9 @@ export default function WorkflowInstructionsPage() {
                 />
 
                 {file && (
-                  <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
-                    <FileText className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+                  <div className="workflow-instructions-page__selected-file flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
+                    <FileText className="workflow-instructions-page__selected-file-icon size-4 shrink-0 text-muted-foreground" />
+                    <span className="workflow-instructions-page__selected-file-name min-w-0 flex-1 truncate text-sm">{file.name}</span>
                     <button
                       type="button"
                       aria-label="Remove file"
@@ -256,7 +257,7 @@ export default function WorkflowInstructionsPage() {
                         setFile(null);
                         if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
-                      className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="workflow-instructions-page__remove-file rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -264,7 +265,7 @@ export default function WorkflowInstructionsPage() {
                 )}
               </div>
 
-              <Button type="submit" size="lg" disabled={submitting || !make.hasCredentials} className="w-full">
+              <Button type="submit" size="lg" disabled={submitting || !make.hasCredentials} className="workflow-instructions-page__submit w-full">
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" /> Submitting…
@@ -282,28 +283,28 @@ export default function WorkflowInstructionsPage() {
 
       {tickets.length > 0 && (
         <Card className="workflow-instructions-page__results flex h-full min-w-0 flex-1 flex-col ring-1 ring-foreground/10">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Generated tickets</CardTitle>
-            <CardDescription>Click a ticket to review or edit it, then submit the whole list.</CardDescription>
+          <CardHeader className="workflow-instructions-page__results-header">
+            <CardTitle className="workflow-instructions-page__results-title text-base font-semibold">Generated tickets</CardTitle>
+            <CardDescription className="workflow-instructions-page__results-description">Click a ticket to review or edit it, then submit the whole list.</CardDescription>
           </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+          <CardContent className="workflow-instructions-page__ticket-list flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
             {tickets.map((ticket, index) => (
               <button
                 key={`ticket-${index.toString()}`}
                 type="button"
                 onClick={() => setSelectedTicketIndex(index)}
-                className="flex flex-col gap-1 rounded-lg border px-3 py-2 text-left transition-colors hover:border-primary/50 hover:bg-muted/50"
+                className="workflow-instructions-page__ticket flex flex-col gap-1 rounded-lg border px-3 py-2 text-left transition-colors hover:border-primary/50 hover:bg-muted/50"
               >
-                <span className="font-medium">{ticket.title}</span>
-                <span className="line-clamp-2 text-sm text-muted-foreground">{ticket.description}</span>
-                <Badge variant="outline" className="w-fit">
+                <span className="workflow-instructions-page__ticket-title font-medium">{ticket.title}</span>
+                <span className="workflow-instructions-page__ticket-description line-clamp-2 text-sm text-muted-foreground">{ticket.description}</span>
+                <Badge variant="outline" className="workflow-instructions-page__ticket-assignee w-fit">
                   {ticket.assignedTo}
                 </Badge>
               </button>
             ))}
           </CardContent>
-          <CardFooter>
-            <Button type="button" className="w-full" onClick={submitTickets}>
+          <CardFooter className="workflow-instructions-page__results-footer">
+            <Button type="button" className="workflow-instructions-page__submit-tickets w-full" onClick={submitTickets}>
               <Send className="size-4" /> Submit {tickets.length} ticket{tickets.length === 1 ? "" : "s"}
             </Button>
           </CardFooter>
@@ -311,72 +312,72 @@ export default function WorkflowInstructionsPage() {
       )}
 
       <Dialog open={selectedTicket !== null} onOpenChange={(open) => !open && setSelectedTicketIndex(null)}>
-        <DialogContent className="max-w-xl sm:max-w-xl pt-10">
+        <DialogContent className="workflow-instructions-page__ticket-dialog max-w-xl sm:max-w-xl pt-10">
           {selectedTicket && selectedTicketIndex !== null && (
             <>
-              <DialogHeader className="gap-3">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/60 text-primary-foreground shadow-sm shadow-primary/30">
+              <DialogHeader className="workflow-instructions-page__ticket-dialog-header gap-3">
+                <div className="workflow-instructions-page__ticket-dialog-heading flex items-start gap-3">
+                  <div className="workflow-instructions-page__ticket-dialog-icon mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/60 text-primary-foreground shadow-sm shadow-primary/30">
                     <Sparkles className="size-4.5" />
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <DialogTitle className="sr-only">Edit ticket</DialogTitle>
+                  <div className="workflow-instructions-page__ticket-dialog-title-group flex min-w-0 flex-1 flex-col gap-1">
+                    <DialogTitle className="workflow-instructions-page__ticket-dialog-title sr-only">Edit ticket</DialogTitle>
                     <Input
                       value={selectedTicket.title}
                       onChange={(e) => updateTicket(selectedTicketIndex, { title: e.target.value })}
-                      className="h-auto border-none bg-transparent font-heading text-base font-semibold shadow-none focus-visible:ring-0"
+                      className="workflow-instructions-page__ticket-title-input h-auto border-none bg-transparent font-heading text-base font-semibold shadow-none focus-visible:ring-0"
                       placeholder="Ticket title"
                     />
-                    <DialogDescription>
+                    <DialogDescription className="workflow-instructions-page__ticket-dialog-description">
                       Changes are local until you submit the full list from the tickets panel.
                     </DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
 
-              <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto py-1 pr-1">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="ticketDescription" className="flex items-center gap-1.5 text-muted-foreground">
+              <div className="workflow-instructions-page__ticket-form flex max-h-[60vh] flex-col gap-4 overflow-y-auto py-1 pr-1">
+                <div className="workflow-instructions-page__field workflow-instructions-page__field--description flex flex-col gap-2">
+                  <Label htmlFor="ticketDescription" className="workflow-instructions-page__label flex items-center gap-1.5 text-muted-foreground">
                     <ClipboardList className="size-3.5" /> Description
                   </Label>
                   <Textarea
                     id="ticketDescription"
                     value={selectedTicket.description}
                     onChange={(e) => updateTicket(selectedTicketIndex, { description: e.target.value })}
-                    className="min-h-20"
+                    className="workflow-instructions-page__textarea min-h-20"
                   />
                 </div>
 
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="ticketSolution" className="flex items-center gap-1.5 text-muted-foreground">
+                <div className="workflow-instructions-page__field workflow-instructions-page__field--solution flex flex-col gap-2">
+                  <Label htmlFor="ticketSolution" className="workflow-instructions-page__label flex items-center gap-1.5 text-muted-foreground">
                     <Lightbulb className="size-3.5" /> Proposed solution
                   </Label>
                   <Textarea
                     id="ticketSolution"
                     value={selectedTicket.solution}
                     onChange={(e) => updateTicket(selectedTicketIndex, { solution: e.target.value })}
-                    className="min-h-20"
+                    className="workflow-instructions-page__textarea min-h-20"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="ticketAssignedTo" className="flex items-center gap-1.5 text-muted-foreground">
+                <div className="workflow-instructions-page__field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="workflow-instructions-page__field workflow-instructions-page__field--assignee flex flex-col gap-2">
+                    <Label htmlFor="ticketAssignedTo" className="workflow-instructions-page__label flex items-center gap-1.5 text-muted-foreground">
                       <User className="size-3.5" /> Assigned to
                     </Label>
                     <Select
                       value={selectedTicket.assignedTo}
                       onValueChange={(value) => updateTicket(selectedTicketIndex, { assignedTo: value })}
                     >
-                      <SelectTrigger id="ticketAssignedTo" className="w-full">
+                      <SelectTrigger id="ticketAssignedTo" className="workflow-instructions-page__select-trigger w-full">
                         <SelectValue placeholder="Select a receiver" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="workflow-instructions-page__select-content">
                         {(receivers.includes(selectedTicket.assignedTo)
                           ? receivers
                           : [selectedTicket.assignedTo, ...receivers]
                         ).map((receiver) => (
-                          <SelectItem key={receiver} value={receiver}>
+                          <SelectItem key={receiver} value={receiver} className="workflow-instructions-page__select-item">
                             {receiver}
                           </SelectItem>
                         ))}
@@ -384,11 +385,12 @@ export default function WorkflowInstructionsPage() {
                     </Select>
                   </div>
 
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="ticketDeadline" className="flex items-center gap-1.5 text-muted-foreground">
+                  <div className="workflow-instructions-page__field workflow-instructions-page__field--deadline flex flex-col gap-2">
+                    <Label htmlFor="ticketDeadline" className="workflow-instructions-page__label flex items-center gap-1.5 text-muted-foreground">
                       <CalendarClock className="size-3.5" /> Deadline
                     </Label>
                     <Input
+                      className="workflow-instructions-page__input"
                       id="ticketDeadline"
                       value={selectedTicket.deadline}
                       onChange={(e) => updateTicket(selectedTicketIndex, { deadline: e.target.value })}

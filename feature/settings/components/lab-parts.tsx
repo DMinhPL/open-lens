@@ -139,12 +139,14 @@ function SignalTrace({ signal }: Readonly<{ signal: LabSignal }>) {
       ))}
       <g className="lab-trace__wave">
         <path
+          className="lab-trace__line"
           d={live ? WAVE : FLAT}
           fill="none"
           stroke={color}
           strokeWidth="1.6"
         />
         <path
+          className="lab-trace__line"
           d={live ? WAVE : FLAT}
           fill="none"
           stroke={color}
@@ -369,7 +371,7 @@ export function LabUplink({
         <span
           className={cn(
             "lab-uplink__wire absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2",
-            connected ? "border-solid" : "border-dashed",
+            connected ? "lab-uplink__wire--connected border-solid" : "lab-uplink__wire--broken border-dashed",
           )}
           style={{ borderColor: connected ? `${color}99` : `${color}66` }}
         />

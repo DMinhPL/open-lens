@@ -75,16 +75,16 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
   return (
     <Card className="burnup-chart">
       <CardHeader className="burnup-chart__header">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <CardTitle className="burnup-chart__title text-sm font-medium">{title}</CardTitle>
         {coverage ? <CoverageNote coverage={coverage} /> : null}
-        <CardAction>
+        <CardAction className="burnup-chart__help-action">
           <ChartHelpDialog
             title="Task and Bug burnup"
             description="Compares cumulative completed work with the total Task and Bug scope."
           >
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <p><strong className="text-foreground">Total scope</strong> increases when Tasks or Bugs are added.</p>
-              <p><strong className="text-foreground">Completed</strong> increases as those tickets finish.</p>
+            <div className="burnup-chart__help-body space-y-2 text-sm text-muted-foreground">
+              <p><strong className="burnup-chart__help-term text-foreground">Total scope</strong> increases when Tasks or Bugs are added.</p>
+              <p><strong className="burnup-chart__help-term text-foreground">Completed</strong> increases as those tickets finish.</p>
               <p>The gap between the lines is remaining scope. A narrowing gap indicates convergence toward completion.</p>
             </div>
           </ChartHelpDialog>
@@ -92,7 +92,7 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
       </CardHeader>
       <CardContent className="burnup-chart__content h-64">
         {data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No data</p>
+          <p className="burnup-chart__empty-state text-sm text-muted-foreground">No data</p>
         ) : (
           <Line data={chartData} options={options} />
         )}
@@ -102,5 +102,5 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`burnup-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

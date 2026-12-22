@@ -2,8 +2,6 @@
 
 import { useWallpaper } from "@/core/appearance/use-wallpaper";
 
-const DEFAULT_WALLPAPER = "/wallpaper.jpg";
-
 /**
  * Ambient background behind the liquid-glass panels. Rendered as real DOM nodes (not a
  * pseudo-element) so the saved wallpaper can be applied directly via inline style — no
@@ -15,10 +13,8 @@ export function WallpaperLayer() {
   return (
     <div aria-hidden className="wallpaper-layer">
       <div className="wallpaper-layer__blobs" />
-      <div
-        className="wallpaper-layer__image"
-        style={{ backgroundImage: `url("${dataUrl ?? DEFAULT_WALLPAPER}")` }}
-      />
+      {/* No saved wallpaper → no image layer; the gradient blobs above are the default background. */}
+      {dataUrl && <div className="wallpaper-layer__image" style={{ backgroundImage: `url("${dataUrl}")` }} />}
       <div className="wallpaper-layer__tint" />
     </div>
   );

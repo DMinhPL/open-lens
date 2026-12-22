@@ -66,14 +66,14 @@ export function TypeThroughputChart({ title, data, coverage }: TypeThroughputCha
   return (
     <Card className="type-throughput-chart">
       <CardHeader className="type-throughput-chart__header">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <CardTitle className="type-throughput-chart__title text-sm font-medium">{title}</CardTitle>
         {coverage ? <CoverageNote coverage={coverage} /> : null}
-        <CardAction>
+        <CardAction className="type-throughput-chart__help-action">
           <ChartHelpDialog
             title="Created versus completed by type"
             description="Compares incoming and finished tickets for each type during the selected date range."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="type-throughput-chart__help-text text-sm text-muted-foreground">
               When Created is higher than Completed, that type&apos;s queue may be growing. When
               Completed is higher, the team is reducing existing work. The two counts refer
               to events in the date range, so completed tickets may have been created earlier.
@@ -83,7 +83,7 @@ export function TypeThroughputChart({ title, data, coverage }: TypeThroughputCha
       </CardHeader>
       <CardContent className="type-throughput-chart__content h-64">
         {data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No data</p>
+          <p className="type-throughput-chart__empty-state text-sm text-muted-foreground">No data</p>
         ) : (
           <Bar data={chartData} options={options} />
         )}
@@ -93,5 +93,5 @@ export function TypeThroughputChart({ title, data, coverage }: TypeThroughputCha
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`type-throughput-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

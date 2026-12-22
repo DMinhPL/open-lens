@@ -95,7 +95,7 @@ export function MemberBreakdownTable({ members, loading, asOf }: MemberBreakdown
     <div className="member-breakdown-table rounded-lg border">
       <div className="member-breakdown-table__header flex items-center gap-2 border-b px-4 py-3">
         <h2 className="member-breakdown-table__title text-sm font-medium">Team breakdown</h2>
-        {asOf ? <span className="text-xs text-muted-foreground">As of {new Date(asOf).toLocaleString()}</span> : null}
+        {asOf ? <span className="member-breakdown-table__as-of text-xs text-muted-foreground">As of {new Date(asOf).toLocaleString()}</span> : null}
         <ChartHelpDialog
           title="Team breakdown"
           description="Every ticket in the project, counted once by type and once by status."
@@ -183,7 +183,7 @@ export function MemberBreakdownTable({ members, loading, asOf }: MemberBreakdown
               members.map((member) => (
                 <TableRow key={`${member.memberId}-${member.memberName}`} className="member-breakdown-table__row">
                   <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--member font-medium">
-                    <Link href={`/pm/members/${encodeURIComponent(member.memberName)}`} className="hover:underline">{member.memberName}</Link>
+                    <Link href={`/pm/members/${encodeURIComponent(member.memberName)}`} className="member-breakdown-table__member-link hover:underline">{member.memberName}</Link>
                   </TableCell>
                   {[...TYPE_COLUMNS, ...STATUS_COLUMNS].map((column) => (
                     <TableCell

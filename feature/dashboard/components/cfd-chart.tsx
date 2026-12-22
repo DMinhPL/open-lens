@@ -51,7 +51,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
             description="Each band groups Task and Bug tickets by workflow stage. A widening band can indicate that work is accumulating at that stage."
           >
             <div className="cfd-chart__help-dialog-body space-y-4">
-              <p className="text-sm text-muted-foreground">
+              <p className="cfd-chart__help-text text-sm text-muted-foreground">
                 Select a legend label beside the chart to hide or show that band.
               </p>
               <dl className="cfd-chart__stage-list space-y-3">
@@ -162,7 +162,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`cfd-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }
 
 function ChartLegendItem({

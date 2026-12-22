@@ -128,7 +128,7 @@ export default function DashboardPage() {
   const cfdTitle = `Cumulative flow (${rangeLabel})`;
 
   if (error) {
-    return <p className="text-sm text-destructive">Failed to load data: {error}</p>;
+    return <p className="dashboard-page__error text-sm text-destructive">Failed to load data: {error}</p>;
   }
 
   return (
@@ -136,7 +136,7 @@ export default function DashboardPage() {
       {/* Summary Cards */}
       <div className="dashboard-page__stats grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {loading ? (
-          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24" />)
+          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="dashboard-page__stat-skeleton h-24" />)
         ) : (
           <>
             <StatCard title="Completed this week" value={completedThisWeek} icon={CheckCircle2} />
@@ -147,7 +147,7 @@ export default function DashboardPage() {
               title="Stuck tickets"
               value={stuckTickets.length}
               icon={AlertTriangle}
-              className={stuckTickets.length > 0 ? "border-amber-300 dark:border-amber-800" : undefined}
+              className={stuckTickets.length > 0 ? "stat-card--stuck border-amber-300 dark:border-amber-800" : undefined}
             />
           </>
         )}
@@ -155,40 +155,40 @@ export default function DashboardPage() {
 
       {/* Trend & Status Overview */}
       <div className="dashboard-page__trend grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {loading ? <Skeleton className="h-80 w-full" /> : <TrendChart title={trendTitle} data={trend} coverage={ESTIMATED_COVERAGE} />}
+        <div className="dashboard-page__chart lg:col-span-2">
+          {loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <TrendChart title={trendTitle} data={trend} coverage={ESTIMATED_COVERAGE} />}
         </div>
-        <div>{loading ? <Skeleton className="h-80 w-full" /> : <StatusDonut data={statusBreakdown} />}</div>
+        <div className="dashboard-page__chart">{loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <StatusDonut data={statusBreakdown} />}</div>
       </div>
 
       {/* Burnup & Cumulative Flow */}
       <div className="dashboard-page__delivery grid gap-4 lg:grid-cols-2">
-        <div>
-          {loading ? <Skeleton className="h-80 w-full" /> : <BurnupChart title={burnupTitle} data={burnup} coverage={ESTIMATED_COVERAGE} />}
+        <div className="dashboard-page__chart">
+          {loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <BurnupChart title={burnupTitle} data={burnup} coverage={ESTIMATED_COVERAGE} />}
         </div>
-        <div>{loading ? <Skeleton className="h-80 w-full" /> : <CfdChart title={cfdTitle} data={cfd} coverage={ESTIMATED_COVERAGE} />}</div>
+        <div className="dashboard-page__chart">{loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <CfdChart title={cfdTitle} data={cfd} coverage={ESTIMATED_COVERAGE} />}</div>
       </div>
 
       {/* Type Distribution & Daily Trend */}
       <div className="dashboard-page__types grid gap-4 lg:grid-cols-3">
-        <div>{loading ? <Skeleton className="h-80 w-full" /> : <TypeDonut data={typeBreakdown} />}</div>
-        <div className="lg:col-span-2">
-          {loading ? <Skeleton className="h-80 w-full" /> : <DailyTypeTrendChart data={dailyTypeTrend} />}
+        <div className="dashboard-page__chart">{loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <TypeDonut data={typeBreakdown} />}</div>
+        <div className="dashboard-page__chart lg:col-span-2">
+          {loading ? <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" /> : <DailyTypeTrendChart data={dailyTypeTrend} />}
         </div>
       </div>
 
       {/* Throughput & Stuck Tickets */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="dashboard-page__throughput grid gap-4 lg:grid-cols-3">
+        <div className="dashboard-page__chart lg:col-span-2">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" />
           ) : (
             <TypeThroughputChart title={throughputTitle} data={typeThroughput} coverage={ESTIMATED_COVERAGE} />
           )}
         </div>
-        <div>
+        <div className="dashboard-page__chart">
           {loading ? (
-            <Skeleton className="h-80 w-full" />
+            <Skeleton className="dashboard-page__chart-skeleton h-80 w-full" />
           ) : (
             <StuckTicketsList tickets={stuckTickets} onSelect={navigateToTicket} />
           )}
@@ -197,33 +197,33 @@ export default function DashboardPage() {
 
       {/* Recent Tickets */}
       <div className="dashboard-page__recent-tickets rounded-lg border recent-tickets-container">
-        <div className="flex items-center gap-2 border-b px-4 py-3">
-          <ListTodo className="size-4 text-muted-foreground" />
-          <h2 className="text-sm font-medium">My recent tickets</h2>
+        <div className="dashboard-page__recent-header flex items-center gap-2 border-b px-4 py-3">
+          <ListTodo className="dashboard-page__recent-icon size-4 text-muted-foreground" />
+          <h2 className="dashboard-page__recent-title text-sm font-medium">My recent tickets</h2>
         </div>
         {loading ? (
-          <div className="space-y-2 p-4">
+          <div className="dashboard-page__recent-loading space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
+              <Skeleton key={i} className="dashboard-page__row-skeleton h-10 w-full" />
             ))}
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Subject</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Project</TableHead>
-                <TableHead>Assignee</TableHead>
-                <TableHead className="text-right">Release Dev</TableHead>
-                <TableHead className="text-right">Due Date</TableHead>
+          <Table className="dashboard-page__recent-table">
+            <TableHeader className="dashboard-page__recent-head">
+              <TableRow className="dashboard-page__recent-head-row">
+                <TableHead className="dashboard-page__column">Subject</TableHead>
+                <TableHead className="dashboard-page__column">Status</TableHead>
+                <TableHead className="dashboard-page__column">Priority</TableHead>
+                <TableHead className="dashboard-page__column">Project</TableHead>
+                <TableHead className="dashboard-page__column">Assignee</TableHead>
+                <TableHead className="dashboard-page__column text-right">Release Dev</TableHead>
+                <TableHead className="dashboard-page__column text-right">Due Date</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="dashboard-page__recent-body">
               {recentList.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                <TableRow className="dashboard-page__empty-row">
+                  <TableCell colSpan={6} className="dashboard-page__empty-state text-center text-muted-foreground">
                     No recent tickets assigned to you.
                   </TableCell>
                 </TableRow>
@@ -238,30 +238,30 @@ export default function DashboardPage() {
                       tabIndex={0}
                       aria-label={`Open ticket ${wp.subject} in OpenProject${getReleaseDevUrgencyLabel(releaseDevUrgency)}`}
                       className={cn(
-                        "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "dashboard-page__ticket-row cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         getReleaseDevRowClassName(releaseDevUrgency),
                       )}
                       onClick={() => navigateToTicket(wp.id)}
                       onKeyDown={(event) => handleTicketRowKeyDown(event, wp.id)}
                     >
-                      <TableCell className="font-medium">{wp.subject}</TableCell>
-                      <TableCell>
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--subject font-medium">{wp.subject}</TableCell>
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--status">
                         <StatusBadge status={wp.statusLabel ?? wp.status} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--priority">
                         <PriorityBadge priority={wp.priority} />
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{wp.project}</TableCell>
-                      <TableCell className="text-muted-foreground">{wp.assignee}</TableCell>
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--project text-muted-foreground">{wp.project}</TableCell>
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--assignee text-muted-foreground">{wp.assignee}</TableCell>
                       <TableCell
                         className={cn(
-                          "text-right text-muted-foreground",
+                          "dashboard-page__cell dashboard-page__cell--release-dev text-right text-muted-foreground",
                           getReleaseDevCellClassName(releaseDevUrgency),
                         )}
                       >
                         {formatDateDDMMYYYY(wp.customField25)}
                       </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
+                      <TableCell className="dashboard-page__cell dashboard-page__cell--due-date text-right text-muted-foreground">
                         {formatDateDDMMYYYY(wp.dueDate)}
                       </TableCell>
                     </TableRow>

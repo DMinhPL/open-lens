@@ -109,7 +109,7 @@ export default function GanttPage() {
   }
 
   if (error) {
-    return <p className="text-sm text-destructive">Failed to load data: {error}</p>;
+    return <p className="gantt-page__error text-sm text-destructive">Failed to load data: {error}</p>;
   }
 
   return (
@@ -129,14 +129,14 @@ export default function GanttPage() {
               className="gantt-status-filter w-44 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
               aria-label="Filter by status"
             >
-              <span className="min-w-0 truncate">
+              <span className="gantt-page__filter-label min-w-0 truncate">
                 {selectedStatuses.length === 0
                   ? "All statuses"
                   : selectedStatuses.length === 1
                     ? selectedStatuses[0]
                     : `${selectedStatuses.length} statuses`}
               </span>
-              <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+              <ChevronDownIcon className="gantt-page__filter-icon pointer-events-none size-4 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -160,14 +160,14 @@ export default function GanttPage() {
               className="gantt-type-filter w-44 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
               aria-label="Filter by type"
             >
-              <span className="min-w-0 truncate">
+              <span className="gantt-page__filter-label min-w-0 truncate">
                 {selectedTypes.length === 0
                   ? "All types"
                   : selectedTypes.length === 1
                     ? selectedTypes[0]
                     : `${selectedTypes.length} types`}
               </span>
-              <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+              <ChevronDownIcon className="gantt-page__filter-icon pointer-events-none size-4 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -250,7 +250,7 @@ function GanttBody({
     return (
       <div className="gantt-loading space-y-2 p-4">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-full" />
+          <Skeleton key={i} className="gantt-page__loading-row h-8 w-full" />
         ))}
       </div>
     );
@@ -400,7 +400,7 @@ function GanttRow({
       >
         <span className="gantt-task-title-row flex w-full items-center gap-1.5">
           <Badge variant="outline" className={cn("gantt-type-badge shrink-0", getTypeBadgeStyle(workPackage.type))}>
-            <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+            <span aria-hidden className="gantt-page__type-dot size-1.5 rounded-full bg-current opacity-70" />
             {workPackage.type}
           </Badge>
           <span className="gantt-task-subject line-clamp-1 text-sm font-medium">{workPackage.subject}</span>
@@ -427,8 +427,8 @@ function GanttRow({
           type="button"
           className={cn(
             "gantt-progress-button absolute progress-tracing top-1/2 flex h-5 -translate-y-1/2 items-center gap-1 rounded-full px-2 text-[10px] font-medium text-white shadow-sm",
-            isDone && "opacity-50",
-            overdue && "bg-destructive ring-2 ring-destructive ring-offset-1 ring-offset-background",
+            isDone && "gantt-progress-button--done opacity-50",
+            overdue && "gantt-progress-button--overdue bg-destructive ring-2 ring-destructive ring-offset-1 ring-offset-background",
           )}
           style={{
             left: geometry.left,
@@ -438,8 +438,8 @@ function GanttRow({
           title={summary}
           aria-label={summary}
         >
-          {overdue && <AlertTriangle className="size-3 shrink-0" />}
-          {isDone && !overdue && <CheckCircle2 className="size-3 shrink-0" />}
+          {overdue && <AlertTriangle className="gantt-page__progress-icon gantt-page__progress-icon--overdue size-3 shrink-0" />}
+          {isDone && !overdue && <CheckCircle2 className="gantt-page__progress-icon gantt-page__progress-icon--done size-3 shrink-0" />}
           <span className="gantt-percent-label truncate">{workPackage.percentDone}%</span>
         </button>
         <span
@@ -477,12 +477,12 @@ function DeadlineMarker({
       style={{ left: offsetPx }}
       title={`Deadline: ${formatDateDDMMYYYY(dueDate)}${overdue ? " (overdue)" : ""}`}
     >
-      <span className={cn("h-full w-0.5", overdue ? "bg-destructive" : "bg-foreground/60")} />
+      <span className={cn("gantt-deadline-marker__line h-full w-0.5", overdue ? "gantt-deadline-marker__line--overdue bg-destructive" : "bg-foreground/60")} />
       <span
         aria-hidden
         className={cn(
-          "absolute -top-1 size-2 rounded-full border-2 border-background",
-          overdue ? "bg-destructive" : "bg-foreground/60",
+          "gantt-deadline-marker__dot absolute -top-1 size-2 rounded-full border-2 border-background",
+          overdue ? "gantt-deadline-marker__dot--overdue bg-destructive" : "bg-foreground/60",
         )}
       />
     </div>
@@ -496,7 +496,7 @@ function GanttLegend() {
       <LegendSwatch className="bg-sky-500 opacity-50" label="Completed" />
       <LegendSwatch className="bg-destructive" label="Overdue" />
       <span className="gantt-legend-deadline flex items-center gap-1.5">
-        <span aria-hidden className="h-2.5 w-0.5 rounded-full bg-foreground/60" />
+        <span aria-hidden className="gantt-legend__deadline-icon h-2.5 w-0.5 rounded-full bg-foreground/60" />
         Deadline
       </span>
     </div>
@@ -506,7 +506,7 @@ function GanttLegend() {
 function LegendSwatch({ className, label }: Readonly<{ className: string; label: string }>) {
   return (
     <span className="gantt-legend-swatch flex items-center gap-1.5">
-      <span aria-hidden className={cn("size-2.5 rounded-full", className)} />
+      <span aria-hidden className={cn("gantt-legend-swatch__dot size-2.5 rounded-full", className)} />
       {label}
     </span>
   );

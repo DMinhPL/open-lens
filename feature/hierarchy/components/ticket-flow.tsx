@@ -20,39 +20,39 @@ function TicketFlowNodeCard({ data }: Readonly<NodeProps>) {
 
   if (nodeData.external) {
     return (
-      <div className="w-60 rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-muted-foreground shadow-sm">
-        <Handle type="target" position={Position.Top} className="invisible" />
-        <div className="truncate text-sm font-medium" title={nodeData.external.title}>
+      <div className="ticket-flow-node-card ticket-flow-node-card--external w-60 rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-muted-foreground shadow-sm">
+        <Handle type="target" position={Position.Top} className="ticket-flow-node-card__handle ticket-flow-node-card__handle--target invisible" />
+        <div className="ticket-flow-node-card__title truncate text-sm font-medium" title={nodeData.external.title}>
           {nodeData.external.title}
         </div>
-        <div className="text-xs">External parent · #{nodeData.external.id}</div>
-        <Handle type="source" position={Position.Bottom} className="invisible" />
+        <div className="ticket-flow-node-card__meta text-xs">External parent · #{nodeData.external.id}</div>
+        <Handle type="source" position={Position.Bottom} className="ticket-flow-node-card__handle ticket-flow-node-card__handle--source invisible" />
       </div>
     );
   }
 
   const workPackage = nodeData.workPackage!;
   return (
-    <div className="w-60 rounded-lg border bg-card px-3 py-2 shadow-sm">
-      <Handle type="target" position={Position.Top} className="invisible" />
-      <div className="truncate text-sm font-medium" title={workPackage.subject}>
+    <div className="ticket-flow-node-card w-60 rounded-lg border bg-card px-3 py-2 shadow-sm">
+      <Handle type="target" position={Position.Top} className="ticket-flow-node-card__handle ticket-flow-node-card__handle--target invisible" />
+      <div className="ticket-flow-node-card__title truncate text-sm font-medium" title={workPackage.subject}>
         {workPackage.subject}
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-        <Badge variant="outline" className={cn("text-[10px]", getTypeBadgeStyle(workPackage.type))}>
+      <div className="ticket-flow-node-card__badges mt-1.5 flex flex-wrap items-center gap-1">
+        <Badge variant="outline" className={cn("ticket-flow-node-card__type-badge text-[10px]", getTypeBadgeStyle(workPackage.type))}>
           {workPackage.type}
         </Badge>
         <StatusBadge status={workPackage.statusLabel ?? workPackage.status} />
       </div>
-      <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="ticket-flow-node-card__footer mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
         <PriorityBadge priority={workPackage.priority} />
         {nodeData.childCount > 0 && (
-          <span>
+          <span className="ticket-flow-node-card__child-count">
             {nodeData.childCount} sub-ticket{nodeData.childCount === 1 ? "" : "s"}
           </span>
         )}
       </div>
-      <Handle type="source" position={Position.Bottom} className="invisible" />
+      <Handle type="source" position={Position.Bottom} className="ticket-flow-node-card__handle ticket-flow-node-card__handle--source invisible" />
     </div>
   );
 }
@@ -63,7 +63,7 @@ export function TicketFlow({ workPackages, onSelect }: Readonly<TicketFlowProps>
   const { nodes, edges } = useMemo(() => buildTicketFlow(workPackages), [workPackages]);
 
   if (nodes.length === 0) {
-    return <p className="p-4 text-center text-sm text-muted-foreground">No tickets match the current filters.</p>;
+    return <p className="ticket-flow__empty-state p-4 text-center text-sm text-muted-foreground">No tickets match the current filters.</p>;
   }
 
   return (
@@ -82,7 +82,7 @@ export function TicketFlow({ workPackages, onSelect }: Readonly<TicketFlowProps>
       >
         <Background gap={16} />
         <Controls />
-        <MiniMap pannable zoomable className="!bg-muted" />
+        <MiniMap pannable zoomable className="ticket-flow__minimap !bg-muted" />
       </ReactFlow>
     </div>
   );

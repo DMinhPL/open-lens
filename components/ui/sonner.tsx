@@ -13,19 +13,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon className="toaster__icon toaster__icon--success size-4" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <InfoIcon className="toaster__icon toaster__icon--info size-4" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon className="toaster__icon toaster__icon--warning size-4" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <OctagonXIcon className="toaster__icon toaster__icon--error size-4" />
         ),
         loading: (
-          <Loader2Icon className="size-4 animate-spin" />
+          <Loader2Icon className="toaster__icon toaster__icon--loading size-4 animate-spin" />
         ),
       }}
       style={
@@ -38,7 +38,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "toaster__toast cn-toast",
         },
       }}
       {...props}

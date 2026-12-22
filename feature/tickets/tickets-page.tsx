@@ -339,19 +339,20 @@ function TicketsContent() {
               className="tickets-page__project-filter w-40 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
               aria-label="Filter by status"
             >
-              <span className="min-w-0 truncate">
+              <span className="tickets-page__filter-label min-w-0 truncate">
                 {selectedStatuses.length === 0
                   ? "All statuses"
                   : selectedStatuses.length === 1
                     ? selectedStatuses[0]
                     : `${selectedStatuses.length} statuses`}
               </span>
-              <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+              <ChevronDownIcon className="tickets-page__filter-chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuContent className="tickets-page__filter-menu">
             {statuses.map((s) => (
               <DropdownMenuCheckboxItem
+                className="tickets-page__filter-option"
                 key={s}
                 checked={selectedStatuses.includes(s)}
                 onSelect={(event) => event.preventDefault()}
@@ -370,19 +371,20 @@ function TicketsContent() {
               className="tickets-page__assignee-filter w-40 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
               aria-label="Filter by type"
             >
-              <span className="min-w-0 truncate">
+              <span className="tickets-page__filter-label min-w-0 truncate">
                 {selectedTypes.length === 0
                   ? "All types"
                   : selectedTypes.length === 1
                     ? selectedTypes[0]
                     : `${selectedTypes.length} types`}
               </span>
-              <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+              <ChevronDownIcon className="tickets-page__filter-chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuContent className="tickets-page__filter-menu">
             {types.map((type) => (
               <DropdownMenuCheckboxItem
+                className="tickets-page__filter-option"
                 key={type}
                 checked={selectedTypes.includes(type)}
                 onSelect={(event) => event.preventDefault()}
@@ -443,29 +445,29 @@ function TicketsContent() {
             {loading ? (
               <div className="tickets-page__loading space-y-2 p-4">
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-full" />
+                  <Skeleton key={i} className="tickets-page__row-skeleton h-10 w-full" />
                 ))}
               </div>
             ) : (
-              <Table>
-                <TableHeader>
+              <Table className="tickets-page__ticket-table">
+                <TableHeader className="tickets-page__table-head">
                   <TableRow className="tickets-page__header-row">
                     <TableHead className="tickets-page__header-cell w-16 text-right">Order</TableHead>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Created by</TableHead>
-                    <TableHead>Created at</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Progress</TableHead>
-                    <TableHead>Start date</TableHead>
-                    <TableHead>Release Dev</TableHead>
-                    <TableHead>Due date</TableHead>
+                    <TableHead className="tickets-page__header-cell">Subject</TableHead>
+                    <TableHead className="tickets-page__header-cell">Type</TableHead>
+                    <TableHead className="tickets-page__header-cell">Status</TableHead>
+                    <TableHead className="tickets-page__header-cell">Created by</TableHead>
+                    <TableHead className="tickets-page__header-cell">Created at</TableHead>
+                    <TableHead className="tickets-page__header-cell">Priority</TableHead>
+                    <TableHead className="tickets-page__header-cell">Project</TableHead>
+                    <TableHead className="tickets-page__header-cell">Progress</TableHead>
+                    <TableHead className="tickets-page__header-cell">Start date</TableHead>
+                    <TableHead className="tickets-page__header-cell">Release Dev</TableHead>
+                    <TableHead className="tickets-page__header-cell">Due date</TableHead>
                     <TableHead className="tickets-page__header-cell text-right">Logged time</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="tickets-page__table-body">
                   {filtered.length === 0 ? (
                     <TableRow className="tickets-page__empty-row">
                       <TableCell colSpan={13} className="tickets-page__empty-state text-center text-muted-foreground">
@@ -497,8 +499,8 @@ function TicketsContent() {
                             </span>
                           </TableCell>
                           <TableCell className="tickets-page__cell tickets-page__type-cell">
-                            <Badge variant="outline" className={getTypeBadgeStyle(wp.type)}>
-                              <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+                            <Badge variant="outline" className={`tickets-page__type-badge ${getTypeBadgeStyle(wp.type)}`}>
+                              <span aria-hidden className="tickets-page__type-dot size-1.5 rounded-full bg-current opacity-70" />
                               {wp.type}
                             </Badge>
                           </TableCell>
@@ -508,7 +510,7 @@ function TicketsContent() {
                           <TableCell className="tickets-page__cell text-muted-foreground">{wp.author}</TableCell>
                           <TableCell className="tickets-page__cell text-muted-foreground">{formatDateTime(wp.createdAt)}</TableCell>
                           <TableCell className="tickets-page__cell tickets-page__progress-cell">
-                            <Badge variant="outline">{wp.priorityLabel ?? wp.priority}</Badge>
+                            <Badge variant="outline" className="tickets-page__priority-badge">{wp.priorityLabel ?? wp.priority}</Badge>
                           </TableCell>
                           <TableCell className="tickets-page__cell text-muted-foreground">{wp.project}</TableCell>
                           <TableCell className="tickets-page__cell tickets-page__progress-cell">
@@ -562,7 +564,7 @@ function TicketsContent() {
                 <span className="tickets-page__page-range">
                   {pageStart + 1}–{pageStart + pageRows.length} of {filtered.length}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="tickets-page__page-buttons flex items-center gap-1">
                   <Button
                     variant="outline"
                     size="icon-sm"
@@ -603,7 +605,7 @@ function TicketsContent() {
             <>
               <DialogHeader className="tickets-page__ticket-dialog-header pr-8">
                 <DialogTitle className="tickets-page__ticket-dialog-title">{selectedTicket.subject}</DialogTitle>
-                <DialogDescription>
+                <DialogDescription className="tickets-page__ticket-dialog-description">
                   #{selectedTicket.id} · {selectedTicket.type} · {selectedTicket.statusLabel ?? selectedTicket.status}
                 </DialogDescription>
               </DialogHeader>
@@ -613,13 +615,13 @@ function TicketsContent() {
                 <dl
                   aria-busy={saving}
                   className="tickets-page__ticket-details grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted-foreground">Project</dt>
-                    <dd>{selectedTicket.project}</dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Project</dt>
+                    <dd className="tickets-page__ticket-field-value">{selectedTicket.project}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Status</dt>
-                    <dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Status</dt>
+                    <dd className="tickets-page__ticket-field-value">
                       <Select
                         value={
                           statusId ||
@@ -628,7 +630,7 @@ function TicketsContent() {
                         onValueChange={setStatusId}
                         disabled={allowedStatuses === "loading"}
                       >
-                        <SelectTrigger size="sm" aria-label="Ticket status">
+                        <SelectTrigger size="sm" className="tickets-page__ticket-status-trigger" aria-label="Ticket status">
                           <SelectValue placeholder={selectedTicket.statusLabel ?? selectedTicket.status} />
                         </SelectTrigger>
                         <SelectContent>
@@ -641,28 +643,28 @@ function TicketsContent() {
                       </Select>
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Assignee</dt>
-                    <dd>{selectedTicket.assignee || "Unassigned"}</dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Assignee</dt>
+                    <dd className="tickets-page__ticket-field-value">{selectedTicket.assignee || "Unassigned"}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Created by</dt>
-                    <dd>{selectedTicket.author}</dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Created by</dt>
+                    <dd className="tickets-page__ticket-field-value">{selectedTicket.author}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Created at</dt>
-                    <dd>{formatDateTime(selectedTicket.createdAt)}</dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Created at</dt>
+                    <dd className="tickets-page__ticket-field-value">{formatDateTime(selectedTicket.createdAt)}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Last updated</dt>
-                    <dd>{formatDateTime(selectedTicket.updatedAt)}</dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Last updated</dt>
+                    <dd className="tickets-page__ticket-field-value">{formatDateTime(selectedTicket.updatedAt)}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Progress (%)</dt>
-                    <dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Progress (%)</dt>
+                    <dd className="tickets-page__ticket-field-value">
                       <Input
                         aria-label="Ticket progress percent"
-                        className="h-8"
+                        className="tickets-page__ticket-input h-8"
                         defaultValue={selectedTicket.percentDone}
                         max={100}
                         min={0}
@@ -671,12 +673,12 @@ function TicketsContent() {
                       />
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Log time (hours)</dt>
-                    <dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Log time (hours)</dt>
+                    <dd className="tickets-page__ticket-field-value">
                       <Input
                         aria-label="Hours to log"
-                        className="h-8"
+                        className="tickets-page__ticket-input h-8"
                         defaultValue=""
                         min={0}
                         placeholder={`Current total: ${formatHours(selectedTicket.spentHours)}`}
@@ -686,24 +688,24 @@ function TicketsContent() {
                       />
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Start date</dt>
-                    <dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Start date</dt>
+                    <dd className="tickets-page__ticket-field-value">
                       <Input
                         aria-label="Ticket start date"
-                        className="h-8"
+                        className="tickets-page__ticket-input h-8"
                         onChange={(event) => setStartDate(event.target.value)}
                         type="date"
                         value={startDate}
                       />
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Due date</dt>
-                    <dd>
+                  <div className="tickets-page__ticket-field">
+                    <dt className="tickets-page__ticket-field-label text-muted-foreground">Due date</dt>
+                    <dd className="tickets-page__ticket-field-value">
                       <Input
                         aria-label="Ticket due date"
-                        className="h-8"
+                        className="tickets-page__ticket-input h-8"
                         onChange={(event) => setDueDate(event.target.value)}
                         type="date"
                         value={dueDate}
@@ -713,7 +715,7 @@ function TicketsContent() {
                 </dl>
               </fieldset>
 
-              <p className="text-xs text-muted-foreground">Logging time adds hours to the ticket&apos;s current total.</p>
+              <p className="tickets-page__ticket-hint text-xs text-muted-foreground">Logging time adds hours to the ticket&apos;s current total.</p>
               {saveError ? (
                 <p role="alert" className="tickets-page__ticket-save-error text-sm text-destructive">
                   {saveError}

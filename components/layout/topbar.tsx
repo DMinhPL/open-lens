@@ -23,7 +23,7 @@ export function Topbar() {
           aria-label="Toggle menu"
           className="topbar__menu-button rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground md:hidden"
         >
-          <Menu className="size-5" />
+          <Menu className="topbar__menu-icon size-5" />
         </button>
         <div className="topbar__title min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {refreshing

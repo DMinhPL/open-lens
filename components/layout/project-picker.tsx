@@ -102,8 +102,8 @@ export function ProjectPicker({ className }: Readonly<{ className?: string }>) {
             className,
           )}
         >
-          <span className="min-w-0 flex-1 truncate text-left">{selectedLabel}</span>
-          <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
+          <span className="project-picker__label min-w-0 flex-1 truncate text-left">{selectedLabel}</span>
+          <ChevronDownIcon className="project-picker__chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -111,7 +111,7 @@ export function ProjectPicker({ className }: Readonly<{ className?: string }>) {
         className="project-picker__content w-(--radix-popover-trigger-width) min-w-64 p-1"
       >
         <div className="project-picker__search flex items-center gap-2 border-b px-2 pb-1">
-          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <SearchIcon className="project-picker__search-icon size-4 shrink-0 text-muted-foreground" />
           <input
             autoFocus
             role="combobox"
@@ -152,16 +152,16 @@ export function ProjectPicker({ className }: Readonly<{ className?: string }>) {
                   data-value={option.value}
                   className={cn(
                     "project-picker__option relative flex w-full cursor-default items-center rounded-md py-1 pr-8 pl-1.5 text-sm select-none",
-                    index === activeIndex && "bg-accent text-accent-foreground",
+                    index === activeIndex && "project-picker__option--active bg-accent text-accent-foreground",
                   )}
                   onMouseMove={() => setActiveIndex(index)}
                   // Keep focus in the search input so typing keeps working after hovering.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(option.value)}
                 >
-                  <span className="truncate">{option.label}</span>
+                  <span className="project-picker__option-label truncate">{option.label}</span>
                   {isSelected ? (
-                    <CheckIcon className="pointer-events-none absolute right-2 size-4" />
+                    <CheckIcon className="project-picker__option-check pointer-events-none absolute right-2 size-4" />
                   ) : null}
                 </div>
               );

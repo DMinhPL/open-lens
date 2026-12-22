@@ -105,8 +105,8 @@ function PowerBreaker({
         className={cn(
           "lab-breaker__knob absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg shadow-lg",
           live
-            ? "bg-emerald-500/90 shadow-emerald-500/30"
-            : "bg-amber-500/90 shadow-amber-500/30",
+            ? "lab-breaker__knob--live bg-emerald-500/90 shadow-emerald-500/30"
+            : "lab-breaker__knob--dummy bg-amber-500/90 shadow-amber-500/30",
         )}
       />
       <button
@@ -116,7 +116,7 @@ function PowerBreaker({
         onClick={() => onSelect(true)}
         className={cn(
           "lab-breaker__option lab-breaker__option--dummy relative z-10 flex flex-col items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
-          live ? "text-zinc-400 hover:text-zinc-200" : "text-zinc-950",
+          live ? "text-zinc-400 hover:text-zinc-200" : "lab-breaker__option--active text-zinc-950",
         )}
       >
         <span className="lab-breaker__option-label">Dummy data</span>
@@ -132,7 +132,7 @@ function PowerBreaker({
         onClick={() => onSelect(false)}
         className={cn(
           "lab-breaker__option lab-breaker__option--live relative z-10 flex flex-col items-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-          live ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200",
+          live ? "lab-breaker__option--active text-zinc-950" : "text-zinc-400 hover:text-zinc-200",
         )}
       >
         <span className="lab-breaker__option-label">Live OpenProject</span>
@@ -356,7 +356,7 @@ export default function SettingsPage() {
       <header className="settings-page__header flex flex-wrap items-end justify-between gap-3">
         <div className="settings-page__heading flex items-center gap-3">
           <span className="settings-page__heading-icon grid size-10 place-items-center rounded-xl border bg-card/80 text-primary">
-            <FlaskConicalIcon className="size-5" aria-hidden />
+            <FlaskConicalIcon className="settings-page__heading-glyph size-5" aria-hidden />
           </span>
           <div className="settings-page__heading-text flex flex-col">
             <h1 className="settings-page__title text-lg font-semibold">
@@ -383,7 +383,7 @@ export default function SettingsPage() {
         <LabInstrument
           code="INS-01"
           label="OpenProject uplink"
-          icon={<PlugZapIcon className="size-4" aria-hidden />}
+          icon={<PlugZapIcon className="settings-page__icon size-4" aria-hidden />}
           signal={openProjectSignal}
           reading={settings?.hasCredentials ? "Token saved" : "No token"}
           detail={settings?.instanceUrl || "Connect an instance at STN-05"}
@@ -391,7 +391,7 @@ export default function SettingsPage() {
         <LabInstrument
           code="INS-02"
           label="Power source"
-          icon={<DatabaseIcon className="size-4" aria-hidden />}
+          icon={<DatabaseIcon className="settings-page__icon size-4" aria-hidden />}
           signal={dataSignal}
           reading={usingLive ? "Live data" : "Dummy data"}
           detail={
@@ -403,7 +403,7 @@ export default function SettingsPage() {
         <LabInstrument
           code="INS-03"
           label="Make.com webhook"
-          icon={<WebhookIcon className="size-4" aria-hidden />}
+          icon={<WebhookIcon className="settings-page__icon size-4" aria-hidden />}
           signal={makeSignal}
           reading={
             webhookCheck === "checking"
@@ -430,13 +430,13 @@ export default function SettingsPage() {
             code="STN-01"
             title="Operator"
             description="Your OpenProject identity and the projects you hold samples in."
-            icon={<IdCardIcon className="size-4" aria-hidden />}
+            icon={<IdCardIcon className="settings-page__icon size-4" aria-hidden />}
             className="settings-page__account-card"
           >
             {infoStatus === "loading" && (
               <div className="settings-page__loading flex flex-col gap-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-4 w-56" />
+                <Skeleton className="settings-page__skeleton h-4 w-40" />
+                <Skeleton className="settings-page__skeleton h-4 w-56" />
               </div>
             )}
             {infoStatus === "failed" && (
@@ -483,7 +483,7 @@ export default function SettingsPage() {
                 )}
               </div>
               {projectsStatus === "loading" && (
-                <Skeleton className="h-8 w-full" />
+                <Skeleton className="settings-page__skeleton h-8 w-full" />
               )}
               {projectsStatus === "failed" && (
                 <p className="settings-page__members-error text-sm text-destructive">
@@ -532,7 +532,7 @@ export default function SettingsPage() {
             code="STN-02"
             title="Power source"
             description="Run the lab on simulated tickets, or on live data from your OpenProject instance."
-            icon={<DatabaseIcon className="size-4" aria-hidden />}
+            icon={<DatabaseIcon className="settings-page__icon size-4" aria-hidden />}
             signal={dataSignal}
             className="settings-page__data-source-card"
           >
@@ -553,7 +553,7 @@ export default function SettingsPage() {
               code="STN-03"
               title="Calibration"
               description="The project pre-selected when the app loads."
-              icon={<SlidersHorizontalIcon className="size-4" aria-hidden />}
+              icon={<SlidersHorizontalIcon className="settings-page__icon size-4" aria-hidden />}
               className="settings-page__default-project-card"
             >
               <Select
@@ -584,7 +584,7 @@ export default function SettingsPage() {
               code="STN-04"
               title="Environment"
               description="Wallpaper for the glass theme, kept in this browser only. Under 3MB."
-              icon={<ImageIcon className="size-4" aria-hidden />}
+              icon={<ImageIcon className="settings-page__icon size-4" aria-hidden />}
               className="settings-page__background-card"
             >
               <div className="settings-page__viewport relative h-24 overflow-hidden rounded-lg border bg-zinc-950">
@@ -640,7 +640,7 @@ export default function SettingsPage() {
                 "No credentials saved: the lab runs on dummy data."
               )
             }
-            icon={<PlugZapIcon className="size-4" aria-hidden />}
+            icon={<PlugZapIcon className="settings-page__icon size-4" aria-hidden />}
             signal={openProjectSignal}
             className="settings-page__openproject-card"
           >
@@ -650,8 +650,9 @@ export default function SettingsPage() {
               onSubmit={handleSaveToken}
             >
               <div className="settings-page__field flex flex-col gap-1.5">
-                <Label htmlFor="instanceUrl">Instance URL</Label>
+                <Label className="settings-page__label" htmlFor="instanceUrl">Instance URL</Label>
                 <Input
+                  className="settings-page__input"
                   id="instanceUrl"
                   placeholder="https://your-domain.openproject.com"
                   value={instanceUrl}
@@ -659,8 +660,9 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="settings-page__field flex flex-col gap-1.5">
-                <Label htmlFor="apiToken">API token</Label>
+                <Label className="settings-page__label" htmlFor="apiToken">API token</Label>
                 <Input
+                  className="settings-page__input"
                   id="apiToken"
                   type="password"
                   placeholder="Enter a new token to replace the saved one"
@@ -698,7 +700,7 @@ export default function SettingsPage() {
                 ? "Webhook configured for generating tasks from meetings."
                 : "No credentials saved: needed by Generate tasks from a meeting."
             }
-            icon={<WebhookIcon className="size-4" aria-hidden />}
+            icon={<WebhookIcon className="settings-page__icon size-4" aria-hidden />}
             signal={makeSignal}
             className="settings-page__make-card"
           >
@@ -708,8 +710,9 @@ export default function SettingsPage() {
               onSubmit={handleSaveMakeSettings}
             >
               <div className="settings-page__field flex flex-col gap-1.5">
-                <Label htmlFor="makeWebhookUrl">Webhook URL</Label>
+                <Label className="settings-page__label" htmlFor="makeWebhookUrl">Webhook URL</Label>
                 <Input
+                  className="settings-page__input"
                   id="makeWebhookUrl"
                   placeholder="https://hook.make.com/..."
                   value={webhookUrlInput}
@@ -717,8 +720,9 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="settings-page__field flex flex-col gap-1.5">
-                <Label htmlFor="makeApiKey">Make Webhook API key</Label>
+                <Label className="settings-page__label" htmlFor="makeApiKey">Make Webhook API key</Label>
                 <Input
+                  className="settings-page__input"
                   id="makeApiKey"
                   type="password"
                   placeholder="Enter a new key to replace the saved one"

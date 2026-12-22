@@ -20,8 +20,8 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
   const style = useMemo(() => getStatusBadgeStyle(status, colorMap), [status, colorMap]);
 
   return (
-    <Badge variant="outline" className="border" style={style}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+    <Badge variant="outline" className="status-badge border" style={style}>
+      <span aria-hidden className="status-badge__dot size-1.5 rounded-full bg-current opacity-70" />
       {status}
     </Badge>
   );
@@ -29,7 +29,7 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
 
 export function PriorityBadge({ priority }: Readonly<{ priority: WorkPackagePriority }>) {
   return (
-    <Badge variant="secondary" className={cn("border-transparent font-medium", PRIORITY_STYLES[priority])}>
+    <Badge variant="secondary" className={cn("priority-badge border-transparent font-medium", PRIORITY_STYLES[priority])}>
       {priority}
     </Badge>
   );

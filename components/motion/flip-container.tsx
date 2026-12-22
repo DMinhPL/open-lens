@@ -2,6 +2,7 @@
 
 import { Component, createRef, type ReactNode } from "react";
 import { Flip, gsap, MOTION_OK } from "@/core/motion/gsap";
+import { cn } from "@/core/utils";
 
 interface FlipContainerProps {
   /** Changes whenever the children may have moved; Flip only runs when it does. */
@@ -51,7 +52,7 @@ export class FlipContainer extends Component<FlipContainerProps> {
 
   render() {
     return (
-      <div ref={this.container} className={this.props.className}>
+      <div ref={this.container} className={cn("flip-container", this.props.className)}>
         {this.props.children}
       </div>
     );

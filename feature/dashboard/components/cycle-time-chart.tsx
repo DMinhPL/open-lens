@@ -131,10 +131,10 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
             title={`Task and Bug ${metricLabel.toLowerCase()}`}
             description={`Plots each completed Task or Bug by completion date and ${metricLabel.toLowerCase()}.`}
           >
-            <div className="space-y-2 text-sm text-muted-foreground">
+            <div className="cycle-time-chart__help-body space-y-2 text-sm text-muted-foreground">
               <p>Each point is one ticket. Higher points took more calendar days.</p>
               <p>Look for clusters and high outliers to understand typical delivery time and unusually slow work. Select a point to inspect its ticket details.</p>
-              <p className="rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time uses creation-to-close duration." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
+              <p className="cycle-time-chart__help-note rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time uses creation-to-close duration." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
             </div>
           </ChartHelpDialog>
         </CardAction>
@@ -148,8 +148,8 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
           </div>
         )}
       </CardContent>
-      {metric === "cycle" && data.length ? <p className="px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
-      {excludedCount > 0 ? <p className="px-6 pb-3 text-xs text-muted-foreground">{excludedCount} without observed start</p> : null}
+      {metric === "cycle" && data.length ? <p className="cycle-time-chart__percentiles px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
+      {excludedCount > 0 ? <p className="cycle-time-chart__excluded-note px-6 pb-3 text-xs text-muted-foreground">{excludedCount} without observed start</p> : null}
 
       <Dialog open={selectedPoints !== null} onOpenChange={(open) => !open && setSelectedPoints(null)}>
         <DialogContent className="cycle-time-chart__ticket-dialog sm:max-w-lg">
@@ -181,16 +181,16 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
                       {point.statusLabel ? ` · ${point.statusLabel}` : ""} · #{point.id}
                     </p>
                     <dl className="cycle-time-chart__ticket-details grid grid-cols-2 gap-1 text-sm">
-                      <dt className="text-muted-foreground">Project</dt>
-                      <dd>{point.project}</dd>
-                      <dt className="text-muted-foreground">Assignee</dt>
-                      <dd>{point.assignee || "Unassigned"}</dd>
-                      <dt className="text-muted-foreground">Created</dt>
-                      <dd>{FULL_DATE_FORMATTER.format(new Date(point.createdAt))}</dd>
-                      <dt className="text-muted-foreground">Completed</dt>
-                      <dd>{FULL_DATE_FORMATTER.format(new Date(point.completedDate))}</dd>
-                      <dt className="text-muted-foreground">{metricLabel}</dt>
-                      <dd>{point.cycleTimeDays} days</dd>
+                      <dt className="cycle-time-chart__ticket-detail-label text-muted-foreground">Project</dt>
+                      <dd className="cycle-time-chart__ticket-detail-value">{point.project}</dd>
+                      <dt className="cycle-time-chart__ticket-detail-label text-muted-foreground">Assignee</dt>
+                      <dd className="cycle-time-chart__ticket-detail-value">{point.assignee || "Unassigned"}</dd>
+                      <dt className="cycle-time-chart__ticket-detail-label text-muted-foreground">Created</dt>
+                      <dd className="cycle-time-chart__ticket-detail-value">{FULL_DATE_FORMATTER.format(new Date(point.createdAt))}</dd>
+                      <dt className="cycle-time-chart__ticket-detail-label text-muted-foreground">Completed</dt>
+                      <dd className="cycle-time-chart__ticket-detail-value">{FULL_DATE_FORMATTER.format(new Date(point.completedDate))}</dd>
+                      <dt className="cycle-time-chart__ticket-detail-label text-muted-foreground">{metricLabel}</dt>
+                      <dd className="cycle-time-chart__ticket-detail-value">{point.cycleTimeDays} days</dd>
                     </dl>
                   </div>
                 ))}
@@ -204,5 +204,5 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`cycle-time-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

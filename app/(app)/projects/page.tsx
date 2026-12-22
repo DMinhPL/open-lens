@@ -17,7 +17,7 @@ export default function ProjectsPage() {
       <Card className="projects-page__card">
         <CardHeader className="projects-page__header">
           <CardTitle className="projects-page__title text-sm font-medium">Your projects</CardTitle>
-          <CardDescription>
+          <CardDescription className="projects-page__description">
             Projects you belong to in OpenProject. Click a project to open it on the OpenProject site.
           </CardDescription>
         </CardHeader>
@@ -25,7 +25,7 @@ export default function ProjectsPage() {
           {projectsStatus === "loading" && (
             <div className="projects-page__loading space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
+                <Skeleton key={i} className="projects-page__skeleton h-12 w-full" />
               ))}
             </div>
           )}
@@ -41,19 +41,19 @@ export default function ProjectsPage() {
           {projectsStatus === "succeeded" && projects && projects.length > 0 && (
             <ul className="projects-page__list divide-y">
               {projects.map((project) => (
-                <li key={project.id}>
+                <li key={project.id} className="projects-page__list-item">
                   <a
                     href={getProjectUrl(settings?.instanceUrl, project.identifier)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="projects-page__item flex items-center justify-between gap-3 rounded-md px-1 py-3 transition-colors hover:bg-muted/50"
                   >
-                    <span className="flex items-center gap-2">
-                      <FolderKanban className="size-4 text-muted-foreground" />
-                      <span className="font-medium">{project.name}</span>
-                      {!project.active && <Badge variant="outline">archived</Badge>}
+                    <span className="projects-page__item-label flex items-center gap-2">
+                      <FolderKanban className="projects-page__item-icon size-4 text-muted-foreground" />
+                      <span className="projects-page__item-name font-medium">{project.name}</span>
+                      {!project.active && <Badge variant="outline" className="projects-page__archived-badge">archived</Badge>}
                     </span>
-                    <ExternalLink className="size-4 shrink-0 text-muted-foreground" />
+                    <ExternalLink className="projects-page__external-icon size-4 shrink-0 text-muted-foreground" />
                   </a>
                 </li>
               ))}

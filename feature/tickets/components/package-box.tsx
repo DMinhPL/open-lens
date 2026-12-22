@@ -64,7 +64,7 @@ export const PackageBox = memo(function PackageBox({ workPackage, density, activ
       aria-hidden
       className={cn(
         "warehouse-box__handling absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-background",
-        handling === "express" ? "bg-red-500" : "bg-orange-400",
+        handling === "express" ? "warehouse-box__handling--express bg-red-500" : "warehouse-box__handling--priority bg-orange-400",
       )}
     />
   );
@@ -132,7 +132,7 @@ export const PackageBox = memo(function PackageBox({ workPackage, density, activ
             <span
               className={cn(
                 "warehouse-box__late-tag rounded-sm px-1 py-px text-[8px] font-extrabold uppercase leading-none tracking-wider text-white",
-                urgency === "overdue" ? "bg-red-600" : "bg-amber-500",
+                urgency === "overdue" ? "warehouse-box__late-tag--overdue bg-red-600" : "warehouse-box__late-tag--soon bg-amber-500",
               )}
             >
               {urgency === "overdue" ? "Late" : "Soon"}

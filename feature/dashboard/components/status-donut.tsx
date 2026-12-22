@@ -48,13 +48,13 @@ export function StatusDonut({ data }: StatusDonutProps) {
   return (
     <Card className="status-donut">
       <CardHeader className="status-donut__header">
-        <CardTitle className="text-sm font-medium">Status breakdown</CardTitle>
-        <CardAction>
+        <CardTitle className="status-donut__title text-sm font-medium">Status breakdown</CardTitle>
+        <CardAction className="status-donut__help-action">
           <ChartHelpDialog
             title="Status breakdown"
             description="Shows the current distribution of tickets across the project workflow statuses."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="status-donut__help-text text-sm text-muted-foreground">
               Each slice is one status. Larger slices contain more tickets; the legend uses
               the colors configured by OpenProject. This is a current snapshot, not a history
               of status changes.
@@ -64,7 +64,7 @@ export function StatusDonut({ data }: StatusDonutProps) {
       </CardHeader>
       <CardContent className="status-donut__content h-64">
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No data</p>
+          <p className="status-donut__empty-state text-sm text-muted-foreground">No data</p>
         ) : (
           <Doughnut data={chartData} options={options} />
         )}

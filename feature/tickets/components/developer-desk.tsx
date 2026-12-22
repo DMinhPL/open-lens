@@ -490,7 +490,7 @@ export function DeveloperDesk({
         </clipPath>
       </defs>
 
-      <g clipPath={`url(#${clipId})`}>
+      <g className="developer-desk__scene" clipPath={`url(#${clipId})`}>
         {/* ── Room ──────────────────────────────────────────────────────── */}
         <rect
           className="developer-desk__wall fill-foreground/[0.035]"
@@ -582,33 +582,33 @@ export function DeveloperDesk({
         <g className="developer-desk__plant">
           <g className="developer-desk__leaf">
             <path
-              className="fill-indigo-500"
+              className="developer-desk__leaf-blade fill-indigo-500"
               d="M276 92 Q260 72 262 48 Q280 62 276 92 Z"
             />
             <path
-              className="stroke-indigo-300"
+              className="developer-desk__leaf-vein stroke-indigo-300"
               strokeWidth={0.8}
               d="M275 88 Q268 70 264 52"
             />
           </g>
           <g className="developer-desk__leaf">
             <path
-              className="fill-indigo-400"
+              className="developer-desk__leaf-blade fill-indigo-400"
               d="M276 92 Q292 70 308 62 Q302 86 276 92 Z"
             />
             <path
-              className="stroke-indigo-200"
+              className="developer-desk__leaf-vein stroke-indigo-200"
               strokeWidth={0.8}
               d="M278 89 Q292 74 305 65"
             />
           </g>
           <g className="developer-desk__leaf">
             <path
-              className="fill-indigo-600"
+              className="developer-desk__leaf-blade fill-indigo-600"
               d="M276 92 Q270 60 284 38 Q294 66 276 92 Z"
             />
             <path
-              className="stroke-indigo-300"
+              className="developer-desk__leaf-vein stroke-indigo-300"
               strokeWidth={0.8}
               d="M277 88 Q278 64 284 42"
             />
@@ -804,13 +804,13 @@ export function DeveloperDesk({
                 />
                 <g className="developer-desk__test-check">
                   <circle
-                    className="fill-emerald-500"
+                    className="developer-desk__test-check-dot fill-emerald-500"
                     cx={TEST_PANE.x + 6}
                     cy={y + 1.4}
                     r={2.6}
                   />
                   <path
-                    className="stroke-white"
+                    className="developer-desk__test-check-mark stroke-white"
                     strokeWidth={0.9}
                     d={`M${TEST_PANE.x + 4.8} ${y + 1.5} l0.9 0.9 l1.8 -2`}
                   />
@@ -852,7 +852,7 @@ export function DeveloperDesk({
           />
           <g className="developer-desk__test-banner" opacity={0}>
             <rect
-              className="fill-emerald-500"
+              className="developer-desk__test-banner-bg fill-emerald-500"
               x={TEST_PANE.x + 8}
               y={PROGRESS_Y + 6}
               width={TEST_PANE.width - 16}
@@ -860,12 +860,12 @@ export function DeveloperDesk({
               rx={2.5}
             />
             <path
-              className="stroke-white"
+              className="developer-desk__test-banner-mark stroke-white"
               strokeWidth={1.3}
               d={`M${TEST_PANE.x + 13} ${PROGRESS_Y + 10.6} l1.8 1.8 l3.4 -3.8`}
             />
             <rect
-              className="fill-white/90"
+              className="developer-desk__test-banner-text fill-white/90"
               x={TEST_PANE.x + 22}
               y={PROGRESS_Y + 9.4}
               width={TEST_PANE.width - 34}
@@ -885,15 +885,15 @@ export function DeveloperDesk({
         {/* Book, coffee and tablet on the desk. */}
         <g className="developer-desk__book">
           <path
-            className="fill-red-500"
+            className="developer-desk__book-cover fill-red-500"
             d="M14 140 L62 133 L70 147 L22 154 Z"
           />
           <path
-            className="fill-red-100"
+            className="developer-desk__book-pages fill-red-100"
             d="M22 154 L70 147 L70 150 L22 157 Z"
           />
           <path
-            className="fill-red-200"
+            className="developer-desk__book-label fill-red-200"
             d="M26 142 L52 138.5 L56 144.5 L30 148 Z"
           />
         </g>
@@ -927,11 +927,11 @@ export function DeveloperDesk({
         </g>
         <g className="developer-desk__tablet">
           <path
-            className="fill-slate-800 dark:fill-slate-600"
+            className="developer-desk__tablet-body fill-slate-800 dark:fill-slate-600"
             d="M248 152 L302 145 L314 172 L260 180 Z"
           />
           <path
-            className="fill-sky-200"
+            className="developer-desk__tablet-screen fill-sky-200"
             d="M252.4 154 L299.4 148 L309 169.6 L262 176.2 Z"
           />
           <g className="developer-desk__wip">
@@ -957,11 +957,11 @@ export function DeveloperDesk({
         {/* Keyboard. */}
         <g className="developer-desk__keyboard">
           <path
-            className="fill-slate-700 dark:fill-slate-600"
+            className="developer-desk__keyboard-base fill-slate-700 dark:fill-slate-600"
             d="M110 139 H214 L222 161 H102 Z"
           />
           <g
-            className="stroke-slate-500"
+            className="developer-desk__keyboard-keys stroke-slate-500"
             strokeWidth={1.6}
             strokeDasharray="5 1.6"
           >

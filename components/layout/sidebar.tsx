@@ -86,9 +86,13 @@ export function Sidebar() {
   const { mode } = useMode();
   const { isOpen, close, collapsed, toggleCollapsed } = useSidebar();
   const navItems = mode === "manager" ? MANAGER_NAV_ITEMS : MEMBER_NAV_ITEMS;
-  const activeHref = navItems.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  )?.href;
+  // Most specific match wins: "/pm" is a prefix of "/pm/quality", so take the longest matching href.
+  const activeHref = navItems
+    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .reduce<string | undefined>(
+      (best, item) => (!best || item.href.length > best.length ? item.href : best),
+      undefined,
+    );
 
   const sidebarRef = useRef<HTMLElement>(null);
   /** Carriage y the last animation ended on; null until the first placement. */
@@ -249,7 +253,7 @@ export function Sidebar() {
         ref={sidebarRef}
         className={cn(
           "sidebar glass-sidebar fixed inset-y-0 left-0 z-50 flex h-dvh w-56 shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-r-transparent text-sidebar-foreground transition-[transform,width] duration-200 md:sticky md:top-0 md:z-0 md:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full",
+          isOpen ? "sidebar--open translate-x-0" : "-translate-x-full",
           collapsed && "sidebar--collapsed md:w-16",
         )}
       >
@@ -395,7 +399,7 @@ export function Sidebar() {
             aria-hidden
             className={cn(
               "sidebar__collapse-icon size-4 shrink-0 transition-transform duration-300",
-              collapsed && "rotate-180",
+              collapsed && "sidebar__collapse-icon--collapsed rotate-180",
             )}
           />
           <span

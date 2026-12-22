@@ -79,8 +79,8 @@ function ShippingLabel({ workPackage, zone, onOpen }: Readonly<{ workPackage: Wo
         <span
           className={cn(
             "package-manifest__stamp -rotate-6 rounded-sm border-2 px-1.5 py-0.5 font-sans text-[10px] font-extrabold uppercase tracking-widest",
-            handling === "express" && "border-red-500 text-red-600 dark:text-red-400",
-            handling === "priority" && "border-orange-500 text-orange-600 dark:text-orange-400",
+            handling === "express" && "package-manifest__stamp--express border-red-500 text-red-600 dark:text-red-400",
+            handling === "priority" && "package-manifest__stamp--priority border-orange-500 text-orange-600 dark:text-orange-400",
             (handling === "standard" || handling === "economy") && "border-zinc-400 text-zinc-500",
           )}
         >
@@ -124,8 +124,8 @@ function ShippingLabel({ workPackage, zone, onOpen }: Readonly<{ workPackage: Wo
           <dd
             className={cn(
               "package-manifest__field-value flex items-center gap-1.5",
-              urgency === "overdue" && "font-bold text-red-600 dark:text-red-400",
-              urgency === "soon" && "font-bold text-amber-600 dark:text-amber-400",
+              urgency === "overdue" && "package-manifest__field-value--overdue font-bold text-red-600 dark:text-red-400",
+              urgency === "soon" && "package-manifest__field-value--soon font-bold text-amber-600 dark:text-amber-400",
             )}
           >
             <TruckIcon aria-hidden className="package-manifest__field-icon size-3" />

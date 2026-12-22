@@ -60,14 +60,14 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
   return (
     <Card className="trend-chart">
       <CardHeader className="trend-chart__header">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <CardTitle className="trend-chart__title text-sm font-medium">{title}</CardTitle>
         {coverage ? <CoverageNote coverage={coverage} /> : null}
-        <CardAction>
+        <CardAction className="trend-chart__help-action">
           <ChartHelpDialog
             title="Completion trend"
             description="Shows how many tickets were completed in each time bucket."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="trend-chart__help-text text-sm text-muted-foreground">
               The horizontal axis follows the selected weekly, monthly, quarterly, or yearly
               grouping. Rising values mean more tickets finished during that bucket; this
               chart measures output volume, not how long each ticket took.
@@ -83,5 +83,5 @@ export function TrendChart({ title, data, coverage }: TrendChartProps) {
 }
 
 function CoverageNote({ coverage }: { coverage: CoverageLabel }) {
-  return <p role="status" aria-label={coverage.label} className={`text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
+  return <p role="status" aria-label={coverage.label} className={`trend-chart__coverage-note text-xs ${coverage.tone === "verified" ? "text-emerald-600" : coverage.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}>{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>;
 }

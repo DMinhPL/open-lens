@@ -29,24 +29,24 @@ export default function HierarchyPage() {
   }
 
   if (error) {
-    return <p className="text-sm text-destructive">Failed to load data: {error}</p>;
+    return <p className="hierarchy-page__error text-sm text-destructive">Failed to load data: {error}</p>;
   }
 
   return (
     <div className="hierarchy-page flex flex-col gap-4">
       <div className="hierarchy-page__panel rounded-lg border">
         <div className="hierarchy-page__header flex items-center gap-2 border-b px-4 py-3">
-          <GitBranch className="size-4 text-muted-foreground" />
-          <h2 className="text-sm font-medium">Ticket hierarchy</h2>
+          <GitBranch className="hierarchy-page__icon size-4 text-muted-foreground" />
+          <h2 className="hierarchy-page__title text-sm font-medium">Ticket hierarchy</h2>
           {!loading && (
-            <span className="ml-auto text-sm text-muted-foreground">
+            <span className="hierarchy-page__count ml-auto text-sm text-muted-foreground">
               {filtered.length} ticket{filtered.length === 1 ? "" : "s"}
             </span>
           )}
         </div>
         {loading ? (
-          <div className="p-4">
-            <Skeleton className="h-[70vh] w-full" />
+          <div className="hierarchy-page__loading p-4">
+            <Skeleton className="hierarchy-page__skeleton h-[70vh] w-full" />
           </div>
         ) : (
           <TicketFlow workPackages={filtered} onSelect={navigateToTicket} />

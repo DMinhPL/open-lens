@@ -1,17 +1,27 @@
 "use client";
 
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { APP_MODE_COOKIE, APP_MODE_KEY, AppMode, parseAppMode } from "@/core/mode-cookie";
 
-export type AppMode = "member" | "manager";
+export type { AppMode } from "@/core/mode-cookie";
+export { APP_MODE_KEY } from "@/core/mode-cookie";
 
 interface ModeContextValue {
   mode: AppMode;
   setMode: (mode: AppMode) => void;
 }
 
-export const APP_MODE_KEY = "openlens_app_mode";
+const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 const ModeContext = createContext<ModeContextValue | null>(null);
+
+function hasModeCookie() {
+  return document.cookie.split("; ").some((c) => c.startsWith(`${APP_MODE_COOKIE}=`));
+}
+
+function writeModeCookie(mode: AppMode) {
+  document.cookie = `${APP_MODE_COOKIE}=${mode}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
+}
 
 /**
  * Tracks whether the app is showing the single-user "member" experience (Dashboard/Tickets/
@@ -21,21 +31,26 @@ const ModeContext = createContext<ModeContextValue | null>(null);
  * Deliberately its own context rather than a `FiltersProvider` field: mode is pure UI-navigation
  * state, not server data, and keeping it separate lets the manager experience stay decoupled from
  * the single-user feature modules it sits alongside.
+ *
+ * The mode lives in a cookie so the server layout can pass it in as `initialMode`: server HTML
+ * and the first client render then agree, avoiding a hydration mismatch (and a nav flash) in the
+ * Suspense-wrapped subtree below this provider.
  */
-export function ModeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<AppMode>("member");
+export function ModeProvider({ initialMode, children }: { initialMode: AppMode; children: ReactNode }) {
+  const [mode, setModeState] = useState<AppMode>(initialMode);
 
   useEffect(() => {
-    // Reads browser-only storage post-mount; cannot be a lazy useState initializer because this runs during SSR.
-    const stored = window.localStorage.getItem(APP_MODE_KEY);
+    // One-time migration from the old localStorage-only storage: carry the saved mode over to the cookie.
+    if (hasModeCookie()) return;
+    const stored = parseAppMode(window.localStorage.getItem(APP_MODE_KEY));
+    writeModeCookie(stored ?? initialMode);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (stored === "member" || stored === "manager") setModeState(stored);
-  }, []);
-
-
+    if (stored && stored !== initialMode) setModeState(stored);
+  }, [initialMode]);
 
   function setMode(next: AppMode) {
     setModeState(next);
+    writeModeCookie(next);
     window.localStorage.setItem(APP_MODE_KEY, next);
   }
 

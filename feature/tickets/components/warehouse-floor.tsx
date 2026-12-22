@@ -149,7 +149,7 @@ const ZonePlot = memo(function ZonePlot({ zone, packages, density, activeId, onO
           aria-hidden
           className={cn(
             "warehouse-zone__dock-doors absolute inset-y-3 w-2 rounded-sm",
-            dock === "inbound" ? "-left-px" : "-right-px",
+            dock === "inbound" ? "warehouse-zone__dock-doors--inbound -left-px" : "warehouse-zone__dock-doors--outbound -right-px",
           )}
         />
       )}
@@ -370,7 +370,7 @@ function LateShipmentsBar({
         aria-hidden
         className={cn(
           "warehouse-alarm__icon ml-1 size-5 shrink-0",
-          overdue.length > 0 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400",
+          overdue.length > 0 ? "warehouse-alarm__icon--overdue text-red-600 dark:text-red-400" : "warehouse-alarm__icon--soon text-amber-600 dark:text-amber-400",
         )}
       />
       <p className="warehouse-alarm__summary text-sm">

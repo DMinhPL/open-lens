@@ -65,13 +65,13 @@ export function DailyTypeTrendChart({ data }: DailyTypeTrendChartProps) {
   return (
     <Card className="daily-type-trend-chart">
       <CardHeader className="daily-type-trend-chart__header">
-        <CardTitle className="text-sm font-medium">Tickets created per day, by type</CardTitle>
-        <CardAction>
+        <CardTitle className="daily-type-trend-chart__title text-sm font-medium">Tickets created per day, by type</CardTitle>
+        <CardAction className="daily-type-trend-chart__help-action">
           <ChartHelpDialog
             title="Tickets created per day, by type"
             description="Shows daily incoming work, split by ticket type, for the latest 14 days."
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="daily-type-trend-chart__help-text text-sm text-muted-foreground">
               Each stacked bar is one day. Its total height is the number of tickets created;
               colored segments show which types contributed to that intake. Spikes highlight
               days when demand entered the system unusually quickly.
@@ -81,7 +81,7 @@ export function DailyTypeTrendChart({ data }: DailyTypeTrendChartProps) {
       </CardHeader>
       <CardContent className="daily-type-trend-chart__content h-64">
         {types.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No data</p>
+          <p className="daily-type-trend-chart__empty-state text-sm text-muted-foreground">No data</p>
         ) : (
           <Bar data={chartData} options={options} />
         )}
