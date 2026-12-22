@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const result = await getStatusHistoryForWorkPackages(accumulated.filter(isQualityWorkPackage), statuses, signal, (progress) => {
       const c = progress.coverage;
       coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" };
-      if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false });
+      if (!signal.aborted) send({ ...progress, data: build(), receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false });
     });
     history = result.history;
     normalized = result.normalized;

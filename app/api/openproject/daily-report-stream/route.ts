@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const assignee = url.searchParams.get("assignee");
   if (!projectIdParam || !/^\d+$/.test(projectIdParam) || !Number.isSafeInteger(projectId) || projectId <= 0) return jsonError("projectId must be a positive integer");
   if (!localDateStart(selectedDate)) return jsonError("date must be yyyy-MM-dd");
-  return createSseResponse<StreamFrame<DailyReport>>(request, async ({ send, signal }) => {
+  return createSseResponse<StreamFrame<DailyReport> & Partial<import("@/core/domain/types").HistoryProgress>>(request, async ({ send, signal }) => {
     const [members, statuses] = await Promise.all([getProjectMembers(projectId), getStatuses()]);
     const accumulated: WorkPackage[] = [];
     const throttle = createThrottle(250);
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const historyWorkPackages = accumulated.filter((wp) => ["task", "bug"].includes(wp.type.toLowerCase()));
     const result = await getStatusHistoryForWorkPackages(historyWorkPackages, statuses, signal, ({ coverage }) => {
       historyCoverage = { ...coverage, complete: coverage.loaded - coverage.empty, unsupported: 0, partial: coverage.total - coverage.loaded - coverage.failed - coverage.denied - coverage.aborted, terminal: coverage.failed + coverage.denied > 0 ? (coverage.loaded === 0 ? "error" : "partial") : coverage.loaded >= coverage.total ? "complete" : "partial" };
-      if (!signal.aborted) send({ data: build(), receivedCount: coverage.loaded, totalCount: coverage.total, done: false });
+      if (!signal.aborted) send({ phase: "history", coverage, data: build(), receivedCount: coverage.loaded, totalCount: coverage.total, done: false });
     });
     history = new Map(result.history);
     normalized = new Map(result.normalized);

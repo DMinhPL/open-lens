@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const statuses = await getStatuses(); const accumulated: WorkPackage[] = []; let history: StatusHistoryById = new Map(); let normalized = new Map(); const shouldEmit = createThrottle(300);
     const build = () => computeMemberReport(accumulated, member, range as DateRange, history, normalized);
     await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) send({ data: build(), receivedCount, totalCount, done: false }); }, signal);
-    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug"), statuses, signal, () => { if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false }); });
+    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug"), statuses, signal, (progress) => { if (!signal.aborted) send({ ...progress, data: build(), receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false }); });
     history = result.history; normalized = result.normalized as typeof normalized; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
   });
 }

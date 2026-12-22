@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePmReportStream } from "@/feature/pm/use-pm-report-stream";
 import { useFilters } from "@/core/filters-context";
 import { StatCard } from "@/feature/dashboard/components/stat-card";
@@ -15,48 +15,49 @@ import {
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, CheckCircle2, CircleDot, LoaderCircle, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDot, Users } from "lucide-react";
 import { formatDateRangeLabel, getTrendGranularity } from "@/core/domain/date-range";
 import type { TrendGranularity } from "@/core/domain/types";
 import { completionFallbackLabel, flowHistoryCoverageLabel } from "@/core/domain/coverage-label";
+import { StreamStatus } from "@/components/streaming/stream-status";
 
 const WorkloadChart = dynamic(
   () => import("@/components/dashboard/workload-chart").then((module) => module.WorkloadChart),
-  { loading: () => <Skeleton className="h-64 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-64 w-full" />, ssr: false },
 );
 const StatusDonut = dynamic(
   () => import("@/feature/dashboard/components/status-donut").then((module) => module.StatusDonut),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const TypeDonut = dynamic(
   () => import("@/feature/dashboard/components/type-donut").then((module) => module.TypeDonut),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const TrendChart = dynamic(
   () => import("@/feature/dashboard/components/trend-chart").then((module) => module.TrendChart),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const BurnupChart = dynamic(
   () => import("@/feature/dashboard/components/burnup-chart").then((module) => module.BurnupChart),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const CfdChart = dynamic(
   () => import("@/feature/dashboard/components/cfd-chart").then((module) => module.CfdChart),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const ThroughputChart = dynamic(
   () =>
     import("@/feature/dashboard/components/throughput-chart").then(
       (module) => module.ThroughputChart,
     ),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const CycleTimeChart = dynamic(
   () =>
     import("@/feature/dashboard/components/cycle-time-chart").then(
       (module) => module.CycleTimeChart,
     ),
-  { loading: () => <Skeleton className="h-80 w-full" />, ssr: false },
+  { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 
 const TREND_TITLES: Record<TrendGranularity, string> = {
@@ -83,22 +84,9 @@ export default function PmPage() {
   const loading = !report && isLoading;
   // True once we have a partial report but the stream hasn't finished delivering every page yet.
   const streaming = Boolean(report) && !isComplete && !error;
-  const statusActive = loading || streaming;
   const historyCoverage = flowHistoryCoverageLabel(report?.flowHistory, { loading: streaming });
   const completionCoverage = completionFallbackLabel(report?.completionFallbackCount ?? 0);
-  const [isStatusVisible, setIsStatusVisible] = useState(statusActive);
   const [workloadSelection, setWorkloadSelection] = useState<MemberTicketsSelection | null>(null);
-
-  useEffect(() => {
-    if (statusActive) {
-      const timeoutId = window.setTimeout(() => setIsStatusVisible(true), 0);
-      return () => window.clearTimeout(timeoutId);
-    }
-    if (!isStatusVisible) return;
-
-    const timeoutId = window.setTimeout(() => setIsStatusVisible(false), 200);
-    return () => window.clearTimeout(timeoutId);
-  }, [isStatusVisible, statusActive]);
 
   if (!hasValidProject) {
     return (
@@ -113,39 +101,11 @@ export default function PmPage() {
     );
   }
 
-  if (error && !report) {
-    return <p className="pm-page__error pm-page__error--initial text-sm text-destructive">Failed to load data: {error}</p>;
-  }
+  if (error && !report) return <StreamStatus pageClassName="pm-page__status" errorClassName="pm-page__" report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} initialErrorLabel="Failed to load data" />;
 
   return (
     <div className="pm-page relative flex flex-col gap-6" aria-busy={loading || streaming}>
-      {loading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className={`pm-page__status fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
-        >
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          Loading report for {rangeLabel}…
-        </div>
-      ) : streaming || isStatusVisible ? (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className={`pm-page__status fixed right-0 top-20 z-50 flex max-w-sm items-center gap-3 rounded-bl-2xl rounded-tl-2xl border border-primary/30 bg-background px-4 py-3 text-sm font-medium text-foreground shadow-lg ${statusActive ? "animate-in slide-in-from-right-5 fade-in-0 duration-200" : "animate-out slide-out-to-right-5 fade-out-0 duration-200"}`}
-        >
-          <LoaderCircle className="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
-          <div className="pm-page__status-content">
-            <span className="pm-page__status-title shrink-0">Updating project report</span>
-            <p className="pm-page__status-progress">Loading… {receivedCount.toLocaleString()} {totalCount > 0 ? ` of ${totalCount.toLocaleString()}` : ""} work packages</p>
-          </div>
-        </div>
-      ) : null}
-      {error && report ? (
-        <p className="pm-page__error pm-page__error--refresh text-sm text-destructive">Refresh failed; showing partial/cached report: {error}</p>
-      ) : null}
+      <StreamStatus pageClassName="pm-page__status" rangeLabel={rangeLabel} report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} updatingLabel="Updating project report" />
 
       <section className="pm-page__overview grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Project overview">
         {loading ? (
@@ -169,7 +129,7 @@ export default function PmPage() {
           </>
         )}
       </section>
-      <Card aria-label="Team delivery reliability"><CardHeader><CardTitle className="text-sm">Team delivery reliability</CardTitle></CardHeader><CardContent className="grid gap-1 text-sm"><p>Baseline on-time: {report?.delivery?.baseline.unavailable ? "unavailable" : `${report?.delivery?.baseline.onTime ?? 0} / ${report?.delivery?.baseline.n ?? 0}`}</p><p>On-time vs current deadline (proxy): {report?.delivery?.proxy.unavailable ? "unavailable" : `${report?.delivery?.proxy.onTime ?? 0} / ${report?.delivery?.proxy.n ?? 0}`}</p><p>No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}</p><p>Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery?.slippage.medianSlipDays ?? "-"} days</p><p className="text-xs text-muted-foreground">Overdue open work is reported separately: {report?.delivery?.overdueOpen ?? "-"}</p></CardContent></Card>
+      <Card className="pm-page__delivery-reliability" aria-label="Team delivery reliability"><CardHeader className="pm-page__section-header pm-page__delivery-reliability-header"><CardTitle className="pm-page__section-title pm-page__delivery-reliability-title text-sm">Team delivery reliability</CardTitle></CardHeader><CardContent className="pm-page__section-content pm-page__delivery-reliability-content grid gap-1 text-sm"><p>Baseline on-time: {report?.delivery?.baseline.unavailable ? "unavailable" : `${report?.delivery?.baseline.onTime ?? 0} / ${report?.delivery?.baseline.n ?? 0}`}</p><p>On-time vs current deadline (proxy): {report?.delivery?.proxy.unavailable ? "unavailable" : `${report?.delivery?.proxy.onTime ?? 0} / ${report?.delivery?.proxy.n ?? 0}`}</p><p>No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}</p><p>Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery?.slippage.medianSlipDays ?? "-"} days</p><p className="pm-page__delivery-reliability-note text-xs text-muted-foreground">Overdue open work is reported separately: {report?.delivery?.overdueOpen ?? "-"}</p></CardContent></Card>
 
       <Card className="pm-page__workload">
         <CardHeader className="pm-page__section-header pm-page__workload-header">
