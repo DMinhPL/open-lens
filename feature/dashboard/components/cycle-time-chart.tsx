@@ -18,6 +18,7 @@ import { CHART_COLORS } from "@/core/colors/chart-theme";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { CycleTimePoint } from "@/core/domain/types";
 import type { CoverageLabel } from "@/core/domain/coverage-label";
+import { nearestRankPercentile } from "@/core/domain/percentile";
 import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
 
@@ -26,31 +27,45 @@ interface CycleTimeChartProps {
   data: CycleTimePoint[];
   coverage?: CoverageLabel;
   metric?: "lead" | "cycle";
+  /** Total left out; shown only when `exclusions` is not given. */
   excludedCount?: number;
+  /** Why tickets are left out, e.g. [{ label: "without an observed In Progress start", count: 52 }]. */
+  exclusions?: { label: string; count: number }[];
 }
+
+const REPORTING_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
-  timeZone: "UTC",
+  timeZone: REPORTING_TIME_ZONE,
 });
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   month: "short",
   day: "numeric",
-  timeZone: "UTC",
+  timeZone: REPORTING_TIME_ZONE,
 });
 
-export function CycleTimeChart({ title, data, coverage, metric = "lead", excludedCount = 0 }: CycleTimeChartProps) {
+const METRIC_DESCRIPTION = {
+  lead: "Creation to verified completion, in calendar days.",
+  cycle: "First In Progress to verified completion, in calendar days.",
+} as const;
+
+export function CycleTimeChart({ title, data, coverage, metric = "lead", excludedCount = 0, exclusions }: CycleTimeChartProps) {
   const metricLabel = metric === "lead" ? "Lead time" : "Cycle time";
   const ink = useChartInk();
   const { settings } = useOpSettings();
   const [selectedPoints, setSelectedPoints] = useState<CycleTimePoint[] | null>(null);
-  const percentile = (values: number[], p: number) => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] : null; };
   const values = data.map((point) => point.cycleTimeDays);
-  const p50 = percentile(values, 0.5);
-  const p85 = percentile(values, 0.85);
+  const p50 = nearestRankPercentile(values, 0.5);
+  const p85 = nearestRankPercentile(values, 0.85);
+  const exclusionNotes = exclusions
+    ? exclusions.filter((item) => item.count > 0).map((item) => `${item.count} ${item.label}`)
+    : excludedCount > 0
+      ? [`${excludedCount} without an observed In Progress start or a verified completion`]
+      : [];
   const chartData = {
     datasets: [
       {
@@ -123,9 +138,7 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
       <CardHeader className="cycle-time-chart__header">
         <CardTitle className="cycle-time-chart__title text-sm font-medium">{title}</CardTitle>
         {coverage ? <CoverageNote coverage={coverage} /> : null}
-        <CardDescription className="cycle-time-chart__description">
-          Approximate: creation to close, not time-in-status.
-        </CardDescription>
+        <CardDescription className="cycle-time-chart__description">{METRIC_DESCRIPTION[metric]}</CardDescription>
         <CardAction className="cycle-time-chart__help-action">
           <ChartHelpDialog
             title={`Task and Bug ${metricLabel.toLowerCase()}`}
@@ -134,7 +147,8 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
             <div className="cycle-time-chart__help-body space-y-2 text-sm text-muted-foreground">
               <p>Each point is one ticket. Higher points took more calendar days.</p>
               <p>Look for clusters and high outliers to understand typical delivery time and unusually slow work. Select a point to inspect its ticket details.</p>
-              <p className="cycle-time-chart__help-note rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time uses creation-to-close duration." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
+              <p className="cycle-time-chart__help-note rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time = creation → start of the final completed run, read from status history. Tickets whose completion date is only estimated (no history) are left out and counted below the chart." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
+              <p>Dates are in Asia/Ho_Chi_Minh time. P50/P85 use the nearest-rank rule, the same as Flow Analytics. A completion recorded before its start is treated as bad data and left out.</p>
             </div>
           </ChartHelpDialog>
         </CardAction>
@@ -149,7 +163,7 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
         )}
       </CardContent>
       {metric === "cycle" && data.length ? <p className="cycle-time-chart__percentiles px-6 pb-3 text-xs text-muted-foreground">P50 {p50} days · P85 {p85} days · n={data.length} per selected range</p> : null}
-      {excludedCount > 0 ? <p className="cycle-time-chart__excluded-note px-6 pb-3 text-xs text-muted-foreground">{excludedCount} without observed start</p> : null}
+      {exclusionNotes.length ? <p className="cycle-time-chart__excluded-note px-6 pb-3 text-xs text-muted-foreground">Not shown: {exclusionNotes.join(" · ")}</p> : null}
 
       <Dialog open={selectedPoints !== null} onOpenChange={(open) => !open && setSelectedPoints(null)}>
         <DialogContent className="cycle-time-chart__ticket-dialog sm:max-w-lg">

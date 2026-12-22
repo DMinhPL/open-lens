@@ -286,7 +286,33 @@ Knowns: `hoh2n3` and `w6lgpp` are done; `hq2d1g` is in review (browser check pen
 - All 24 offline checks, `tsc` and `eslint` pass.
 - The UI has not been checked in a browser.
 
-## 11. Limitations
+## 11. Phase 4 results (2026-12-22, R9–R10)
+
+**R9: Cycle time (L1, L4, C5, C6).**
+- `computeLifecycleCycleTime` keeps `excludedCount` as the total and adds `exclusions`: no observed In Progress start, estimated completion, or negative duration.
+- The chart note now names each reason instead of one "approximate" line.
+- The "estimated completion date" count is limited to Task/Bug completed in the range (`countEstimatedCompletions`).
+- History coverage for the flow charts counts Task/Bug only (`HistoryCoverage.taskBug`). A failed User Story history no longer marks those charts as failed. Older callers without `taskBug` fall back to the all-type counts.
+- Dates in the chart use Asia/Ho_Chi_Minh.
+
+**R10: Lead time (D6).**
+- New `computeLeadTime` measures creation → verified completion for Task/Bug.
+- It excludes estimated completions and negative durations, and counts both.
+- The percentile rule is shared (`core/domain/percentile.ts`, nearest rank) by the PM and member pages.
+
+| Live check (PoPlay-CMS, 22 Sep–22 Dec) | Result |
+|---|---|
+| Lead time, n | 177 (unchanged), 0 excluded |
+| Cycle time, n / excluded | 125 / 52, all 52 "no observed In Progress start" |
+| Estimated completions (Task/Bug, in range) | 0 |
+| Task/Bug history coverage | 242 / 242, terminal "complete" |
+
+**Tests and checks:**
+- New `scripts/check-refinement-phase4.ts`.
+- All offline checks, `tsc` and `eslint` pass.
+- The UI has not been checked in a browser.
+
+## 12. Limitations
 
 - Single project (PoPlay-CMS) and a single capture date. History is fetched as of today, so a later capture can differ.
 - Counts are scoped to what the read-only token can see; a 404 means not visible.

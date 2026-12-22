@@ -306,14 +306,21 @@ export default function PmPage() {
             <CycleTimeChart
               title={`Task & Bug lead time (${rangeLabel})`}
               data={report?.leadTime ?? []}
-              coverage={completionCoverage ?? undefined}
               metric="lead"
+              exclusions={[
+                { label: "with an estimated completion date", count: report?.leadTimeExclusions?.estimatedCompletion ?? 0 },
+                { label: "completed before creation", count: report?.leadTimeExclusions?.negativeDuration ?? 0 },
+              ]}
             />
           )}
         </div>
       </section>
       <section className="pm-page__delivery-metrics grid gap-4 lg:grid-cols-2" aria-label="Cycle time">
-        <CycleTimeChart title={`Task & Bug cycle time (${rangeLabel})`} data={report?.cycleTime ?? []} coverage={historyCoverage} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} />
+        <CycleTimeChart title={`Task & Bug cycle time (${rangeLabel})`} data={report?.cycleTime ?? []} coverage={historyCoverage} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} exclusions={report?.cycleTimeExclusions ? [
+          { label: "without an observed In Progress start", count: report.cycleTimeExclusions.noObservedStart },
+          { label: "with an estimated completion date", count: report.cycleTimeExclusions.estimatedCompletion },
+          { label: "completed before starting", count: report.cycleTimeExclusions.negativeDuration },
+        ] : undefined} />
       </section>
 
       <section className="pm-page__member-breakdown" aria-label="Team breakdown">

@@ -1,5 +1,6 @@
 "use client";
 import { useMode } from "@/core/mode-context";
+import { nearestRankPercentile } from "@/core/domain/percentile";
 import { useFilters } from "@/core/filters-context";
 import { useMemberReportStream } from "./use-member-report-stream";
 import { MemberTicketsDialog, type MemberTicketsSelection } from "@/feature/pm/components/member-tickets-dialog";
@@ -40,4 +41,4 @@ export default function MemberPage({ member }: { member: string }) {
   </div>;
 }
 
-function percentile(values: number[], p: number): number | null { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? null; }
+const percentile = nearestRankPercentile;

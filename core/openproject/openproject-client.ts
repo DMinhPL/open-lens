@@ -50,38 +50,43 @@ export async function getStatusHistoryForWorkPackages(
 ): Promise<{ history: StatusHistoryById; normalized: ReadonlyMap<number, readonly NormalizedEvent[]>; coverage: HistoryCoverage }> {
   const settings = await getOpSettings();
   const userKey = settings.apiToken ? createHash("sha256").update(settings.apiToken).digest("hex") : null;
-  const coverage: HistoryCoverage = { total: workPackages.length, loaded: 0, cached: 0, empty: 0, denied: 0, failed: 0, aborted: 0 };
+  const coverage: HistoryCoverage = { total: workPackages.length, loaded: 0, cached: 0, empty: 0, denied: 0, failed: 0, aborted: 0, taskBug: { empty: 0, denied: 0, failed: 0, aborted: 0 } };
+  // Outcomes are also counted for Task/Bug alone, so a User Story failure cannot mark the Task/Bug charts as failed (C6).
+  const countOutcome = (wp: WorkPackage, kind: "empty" | "denied" | "failed" | "aborted") => {
+    coverage[kind]++;
+    if (coverage.taskBug && (wp.type === "Task" || wp.type === "Bug")) coverage.taskBug[kind]++;
+  };
   const history = new Map<number, import("@/core/domain/types").StatusTransition[]>();
   const normalized = new Map<number, readonly NormalizedEvent[]>();
   const missing: WorkPackage[] = [];
   for (const wp of workPackages) {
     const cached = settings.instanceUrl && userKey ? getCachedStatusHistoryEntry(settings.instanceUrl, userKey, wp.id, wp.updatedAt) : undefined;
-    if (cached) { history.set(wp.id, cached.transitions); if (cached.normalized) normalized.set(wp.id, cached.normalized.events); coverage.cached++; coverage.loaded++; if (!cached.transitions.length) coverage.empty++; }
+    if (cached) { history.set(wp.id, cached.transitions); if (cached.normalized) normalized.set(wp.id, cached.normalized.events); coverage.cached++; coverage.loaded++; if (!cached.transitions.length) countOutcome(wp, "empty"); }
     else missing.push(wp);
   }
-  onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage } });
+  onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage, taskBug: coverage.taskBug && { ...coverage.taskBug } } });
   if (!settings.instanceUrl || !settings.apiToken || settings.useDummyData || !missing.length) return { history, normalized, coverage };
   const instanceUrl = settings.instanceUrl;
   const apiToken = settings.apiToken;
   const outcomes = await fetchConcurrently(missing, wp => fetchActivitiesForWorkPackage(instanceUrl, apiToken, wp.id, signal), { concurrency: HISTORY_FETCH_CONCURRENCY, retries: 2, timeoutMs: 10_000, signal });
   for (const outcome of outcomes) {
-    if (outcome.status === "aborted") { coverage.aborted++; }
-    else if (outcome.status === "failed") { coverage.failed++; }
+    if (outcome.status === "aborted") countOutcome(outcome.item, "aborted");
+    else if (outcome.status === "failed") countOutcome(outcome.item, "failed");
     else {
       const result = outcome.value as Awaited<ReturnType<typeof fetchActivitiesForWorkPackage>>;
-      if (result.status === "denied") coverage.denied++;
-      else if (result.status !== "ok") coverage.failed++;
+      if (result.status === "denied") countOutcome(outcome.item, "denied");
+      else if (result.status !== "ok") countOutcome(outcome.item, "failed");
       else {
         const wp = outcome.item;
         const knownStatuses = statuses.map(status => status.name).filter((name): name is string => Boolean(name));
         const transitions = parseStatusTransitions(result.activities, knownStatuses);
         const normalizedResult = normalizeActivities(result.activities, knownStatuses, wp.id, "status-history-v1");
         if (userKey) cacheStatusHistory(instanceUrl, userKey, wp.id, wp.updatedAt, transitions ?? [], normalizedResult);
-        history.set(wp.id, transitions ?? []); coverage.loaded++; if (!transitions?.length) coverage.empty++;
+        history.set(wp.id, transitions ?? []); coverage.loaded++; if (!transitions?.length) countOutcome(wp, "empty");
         normalized.set(wp.id, normalizedResult.events);
       }
     }
-    onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage } });
+    onProgress?.({ receivedCount: coverage.loaded, totalCount: coverage.total, coverage: { ...coverage, taskBug: coverage.taskBug && { ...coverage.taskBug } } });
   }
   return { history, normalized, coverage };
 }

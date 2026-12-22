@@ -1,8 +1,10 @@
 import type {
   BurnupPoint,
   CfdPoint,
+  CycleTimeExclusions,
   CycleTimePoint,
   DailyTypeTrendPoint,
+  LeadTimeExclusions,
   DashboardStats,
   DateRange,
   StatusBreakdown,
@@ -344,7 +346,46 @@ export function computeWeeklyThroughput(
 }
 
 function daysBetween(start: Date, end: Date): number {
-  return Math.max(0, Math.round(((end.getTime() - start.getTime()) / MS_PER_DAY) * 10) / 10);
+  return Math.max(0, signedDaysBetween(start, end));
+}
+
+/** Calendar days to one decimal, keeping the sign so a completion before its start can be detected (L4). */
+function signedDaysBetween(start: Date, end: Date): number {
+  return Math.round(((end.getTime() - start.getTime()) / MS_PER_DAY) * 10) / 10;
+}
+
+/**
+ * Lead time for the Project Manager report: creation → verified completion (start of the final
+ * completed run in status history), Task/Bug completed in the range. A completion date that is only
+ * estimated (no history: closedAt/updatedAt) is left out and counted, as is a completion before
+ * creation (decision D6, L2, L4).
+ */
+export function computeLeadTime(
+  workPackages: WorkPackage[],
+  range: DateRange,
+  history: StatusHistoryById = new Map(),
+): { points: CycleTimePoint[]; exclusions: LeadTimeExclusions } {
+  const points: CycleTimePoint[] = [];
+  const exclusions: LeadTimeExclusions = { estimatedCompletion: 0, negativeDuration: 0 };
+  for (const wp of workPackages) {
+    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) continue;
+    const resolution = resolveCompletionDate(wp, history);
+    if (!isWithinDateRange(resolution.at, range)) continue;
+    if (resolution.source !== "history") { exclusions.estimatedCompletion++; continue; }
+    const days = signedDaysBetween(new Date(wp.createdAt), new Date(resolution.at));
+    if (days < 0) { exclusions.negativeDuration++; continue; }
+    points.push({ id: wp.id, label: wp.subject || `#${wp.id}`, completedDate: resolution.at, cycleTimeDays: days, type: wp.type, statusLabel: wp.statusLabel, assignee: wp.assignee, project: wp.project, createdAt: wp.createdAt });
+  }
+  return { points: points.sort((a, b) => a.completedDate.localeCompare(b.completedDate)), exclusions };
+}
+
+/** Task/Bug completed in the range whose completion date is estimated because there is no status history (C5). */
+export function countEstimatedCompletions(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): number {
+  return workPackages.filter((wp) => {
+    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) return false;
+    const resolution = resolveCompletionDate(wp, history);
+    return resolution.source === "fallback" && isWithinDateRange(resolution.at, range);
+  }).length;
 }
 
 /** Cycle time is an approximation from creation to close, not true time-in-status. */
@@ -374,9 +415,11 @@ export function computeCycleTime(workPackages: WorkPackage[], range: DateRange, 
 }
 
 /** True cycle time: first observed In Progress transition to the final uninterrupted completion run. */
-export function computeLifecycleCycleTime(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): { points: CycleTimePoint[]; excludedCount: number } {
+export function computeLifecycleCycleTime(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): { points: CycleTimePoint[]; excludedCount: number; exclusions: CycleTimeExclusions } {
   const points: CycleTimePoint[] = [];
   let excludedCount = 0;
+  // excludedCount stays the total; the breakdown says why each ticket is missing (L1, L4).
+  const exclusions: CycleTimeExclusions = { noObservedStart: 0, estimatedCompletion: 0, negativeDuration: 0 };
   for (const wp of workPackages) {
     if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) continue;
     const resolution = resolveCompletionDate(wp, history);
@@ -384,10 +427,13 @@ export function computeLifecycleCycleTime(workPackages: WorkPackage[], range: Da
     const startedAt = [...(history.get(wp.id) ?? [])]
       .filter((transition) => transition.status.trim().toLowerCase() === "in progress")
       .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())[0]?.at;
-    if (!startedAt || resolution.source !== "history") { excludedCount++; continue; }
-    points.push({ id: wp.id, label: wp.subject || `#${wp.id}`, completedDate: resolution.at, cycleTimeDays: daysBetween(new Date(startedAt), new Date(resolution.at)), type: wp.type, statusLabel: wp.statusLabel, assignee: wp.assignee, project: wp.project, createdAt: wp.createdAt });
+    if (resolution.source !== "history") { excludedCount++; exclusions.estimatedCompletion++; continue; }
+    if (!startedAt) { excludedCount++; exclusions.noObservedStart++; continue; }
+    const days = signedDaysBetween(new Date(startedAt), new Date(resolution.at));
+    if (days < 0) { excludedCount++; exclusions.negativeDuration++; continue; }
+    points.push({ id: wp.id, label: wp.subject || `#${wp.id}`, completedDate: resolution.at, cycleTimeDays: days, type: wp.type, statusLabel: wp.statusLabel, assignee: wp.assignee, project: wp.project, createdAt: wp.createdAt });
   }
-  return { points: points.sort((a, b) => a.completedDate.localeCompare(b.completedDate)), excludedCount };
+  return { points: points.sort((a, b) => a.completedDate.localeCompare(b.completedDate)), excludedCount, exclusions };
 }
 
 /** Open (non-Closed) tickets whose `updatedAt` is older than `thresholdDays`, oldest first. */

@@ -111,7 +111,11 @@ export type StatusHistoryById = ReadonlyMap<number, readonly StatusTransition[]>
 /** An observed transition between CFD stages, retained for lifecycle metrics. */
 export interface StageTransition { at: string; stage: CfdStage; }
 export type CompletionSource = "history" | "fallback";
-export interface HistoryCoverage { total: number; loaded: number; cached: number; empty: number; denied: number; failed: number; aborted: number; }
+export interface HistoryCoverage {
+  total: number; loaded: number; cached: number; empty: number; denied: number; failed: number; aborted: number;
+  /** The same counters for Task/Bug tickets only, the population the flow charts use (C6). */
+  taskBug?: { empty: number; denied: number; failed: number; aborted: number };
+}
 export interface HistoryProgress { phase: "history"; receivedCount: number; totalCount: number; coverage: HistoryCoverage; }
 export interface FlowHistoryCoverage {
   loaded: number;
@@ -452,6 +456,9 @@ export interface ProjectOverviewStats {
   completionRate: number | null; // doneCount / (totalCount - cancelledCount), 0-100 rounded; null when undefined
 }
 
+export interface LeadTimeExclusions { estimatedCompletion: number; negativeDuration: number; }
+export interface CycleTimeExclusions { noObservedStart: number; estimatedCompletion: number; negativeDuration: number; }
+
 /** Compact, chart-ready response used by Project Manager mode. */
 export interface ProjectManagerReport {
   overview: ProjectOverviewStats;
@@ -464,8 +471,12 @@ export interface ProjectManagerReport {
   cfd: CfdPoint[];
   throughput: ThroughputPoint[];
   leadTime: CycleTimePoint[];
+  /** Completed Task/Bug in range left out of lead time (decision D6). */
+  leadTimeExclusions?: LeadTimeExclusions;
   cycleTime: CycleTimePoint[];
   cycleTimeExcludedCount: number;
+  cycleTimeExclusions?: CycleTimeExclusions;
+  /** Task/Bug completed in the range whose completion date is estimated (no status history). */
   completionFallbackCount: number;
   flowHistory: FlowHistoryCoverage;
   delivery?: import("@/core/domain/delivery-report").DeliveryReport;

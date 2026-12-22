@@ -3,8 +3,9 @@ import { computeMemberWorkload, computeProjectOverview } from "@/core/domain/pm-
 import {
   computeBurnup,
   computeCumulativeFlow,
-  computeCycleTime,
+  computeLeadTime,
   computeLifecycleCycleTime,
+  countEstimatedCompletions,
   computeStatusBreakdown,
   computeTrend,
   computeTypeBreakdown,
@@ -20,7 +21,6 @@ import type {
   WorkPackage,
 } from "@/core/domain/types";
 import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
-import { resolveCompletionDate } from "@/core/domain/completion";
 import { computeDeliveryReport } from "@/core/domain/delivery-report";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 
@@ -37,10 +37,13 @@ export function computeProjectManagerReport(
   const flowWorkPackages = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
   const loaded = flowWorkPackages.filter((wp) => history.has(wp.id)).length;
   const total = flowWorkPackages.length;
-  const empty = historyCoverage?.empty ?? 0;
-  const denied = historyCoverage?.denied ?? 0;
-  const failed = historyCoverage?.failed ?? 0;
-  const aborted = historyCoverage?.aborted ?? 0;
+  // Every coverage counter is about Task/Bug, the population the flow charts use (C6): the loader's
+  // Task/Bug counts are used when it provides them, the all-type counts otherwise.
+  const counts = historyCoverage?.taskBug ?? historyCoverage;
+  const empty = counts?.empty ?? 0;
+  const denied = counts?.denied ?? 0;
+  const failed = counts?.failed ?? 0;
+  const aborted = counts?.aborted ?? 0;
   // Denied/failed/aborted requests are not inserted into history, so they must be
   // removed from the not-attempted remainder before exposing the partial count.
   const notAttempted = Math.max(0, total - loaded - denied - failed - aborted);
@@ -50,6 +53,7 @@ export function computeProjectManagerReport(
   const partial = notAttempted > 0 || denied > 0 || failed > 0 || aborted > 0;
   const terminal = failed > 0 ? "error" : unsupported > 0 ? "unsupported" : partial ? "partial" : "complete";
   const lifecycleCycleTime = computeLifecycleCycleTime(workPackages, range, history);
+  const leadTime = computeLeadTime(workPackages, range, history);
   return {
     overview: computeProjectOverview(workPackages, members, statuses),
     memberStats: computeMemberWorkload(workPackages, members, statuses).filter(
@@ -68,10 +72,13 @@ export function computeProjectManagerReport(
     burnup: computeBurnup(workPackages, range, history),
     cfd: computeCumulativeFlow(workPackages, range, history),
     throughput: computeWeeklyThroughput(workPackages, range, history),
-    leadTime: computeCycleTime(workPackages, range, history),
+    leadTime: leadTime.points,
+    leadTimeExclusions: leadTime.exclusions,
     cycleTime: lifecycleCycleTime.points,
     cycleTimeExcludedCount: lifecycleCycleTime.excludedCount,
-    completionFallbackCount: workPackages.filter((wp) => isCompleted(wp) && resolveCompletionDate(wp, history).source === "fallback").length,
+    cycleTimeExclusions: lifecycleCycleTime.exclusions,
+    // Task/Bug completed in the range only, the population of the charts that show this label (C5).
+    completionFallbackCount: countEstimatedCompletions(workPackages, range, history),
     flowHistory: {
       loaded,
       total,
@@ -89,7 +96,3 @@ export function computeProjectManagerReport(
   };
 }
 
-function isCompleted(wp: WorkPackage): boolean {
-  const status = wp.statusLabel?.trim().toLowerCase();
-  return status === "done" || status === "developed" || status === "confirmed" || status === "closed";
-}
