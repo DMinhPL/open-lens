@@ -163,10 +163,17 @@ export function computeStatusBreakdown(
     const status = wp.statusLabel || wp.status;
     counts.set(status, (counts.get(status) ?? 0) + 1);
   }
-  return statusNames.map((status) => ({
+  const listed = statusNames.map((status) => ({
     status,
     count: counts.get(status) ?? 0,
   }));
+  // Statuses missing from the catalog are appended, not dropped, so the slices add up to every ticket (L7).
+  const known = new Set(statusNames);
+  const unlisted = [...counts.entries()]
+    .filter(([status]) => !known.has(status))
+    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
+    .map(([status, count]) => ({ status, count }));
+  return [...listed, ...unlisted];
 }
 
 export function computeWorkload(

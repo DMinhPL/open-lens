@@ -12,14 +12,14 @@ export interface MemberTicketsSelection {
   tickets: MemberTicketRef[];
 }
 
-/** Dialog contents for a clicked workload bar segment, e.g. "Duy Tran Khanh · Open bugs (22)". */
+/** Dialog contents for a clicked workload bar segment, e.g. "Duy Tran Khanh · Unfinished bugs (22)". */
 export function workloadSegmentSelection(
   entry: TaskBugWorkloadEntry,
   segment: "task" | "bug",
 ): MemberTicketsSelection {
   return {
     memberName: entry.key,
-    columnLabel: segment === "task" ? "Open tasks" : "Open bugs",
+    columnLabel: segment === "task" ? "Unfinished tasks" : "Unfinished bugs",
     tickets: (entry.tickets ?? []).filter((ticket) => ticket.typeColumn === segment),
   };
 }

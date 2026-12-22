@@ -113,7 +113,7 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   const rangeEnd = addLocalDays(localDateStart(range.to)!, 1);
   const monday = (date: Date) => addLocalDays(date, -((new Date(date.getTime() + 7 * 60 * 60 * 1000).getUTCDay() + 6) % 7));
   const snapshots = computeFlowSnapshots(taskBugs, range, history);
-  const unfinished = (counts: Record<string, number>) => ["backlog", "pending", "inProgress", "qc", "unknown"].reduce((sum, stage) => sum + (counts[stage] ?? 0), 0);
+  const unfinished = (counts: Record<string, number>) => ["unmapped", "backlog", "pending", "inProgress", "qc", "unknown"].reduce((sum, stage) => sum + (counts[stage] ?? 0), 0);
   const weekly: FlowWeeklyBucket[] = [];
   const netMovement: FlowNetMovementPoint[] = [];
   for (let bucketStart = monday(rangeStart); bucketStart < rangeEnd; bucketStart = addLocalDays(bucketStart, 7)) {

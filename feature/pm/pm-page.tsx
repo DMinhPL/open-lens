@@ -219,7 +219,7 @@ export default function PmPage() {
       <Card className="pm-page__workload">
         <CardHeader className="pm-page__section-header pm-page__workload-header">
           <CardTitle className="pm-page__section-title pm-page__workload-title text-sm font-medium">
-            Open Task and Bug workload for {projectName} by assignee
+            Unfinished Task and Bug development work for {projectName} by assignee
           </CardTitle>
           <CardAction className="pm-page__section-action pm-page__workload-action">
             <ChartHelpDialog
@@ -255,10 +255,10 @@ export default function PmPage() {
 
       <section className="pm-page__breakdowns grid gap-4 lg:grid-cols-2" aria-label="Ticket breakdowns">
         <div className="pm-page__breakdown pm-page__breakdown--status">
-          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <StatusDonut data={report?.statusBreakdown ?? []} />}
+          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <StatusDonut data={report?.statusBreakdown ?? []} asOf={report?.generatedAt} />}
         </div>
         <div className="pm-page__breakdown pm-page__breakdown--type">
-          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <TypeDonut data={report?.typeBreakdown ?? []} />}
+          {loading ? <Skeleton className="pm-page__breakdown-skeleton h-80 w-full" /> : <TypeDonut data={report?.typeBreakdown ?? []} asOf={report?.generatedAt} />}
         </div>
       </section>
 

@@ -131,3 +131,7 @@ The summed, range-clipped residence time a Task or Bug spends in the Pending CFD
 
 **Member quality cohort**: first-pass, rework, and reopen signals credited to the owner at the relevant QC or completion event, shown with sample size and low-confidence disclosure rather than rankings or blame.
 
+
+**Remaining (Team breakdown)**: Open + Pending + Active tickets of any type for a member, current snapshot: everything not finished and not dropped, QC and acceptance included. Wider than Development workload, which counts Task/Bug in Open, Pending or In Progress only.
+
+**Unmapped status**: a status name in none of the shared mappings (CFD stages, Cancelled/Rejected, User Story list), even if OpenProject's catalog has it. Flow charts show such Task/Bug tickets in their own "Unmapped status" band, never Backlog. The Team breakdown still places them by OpenProject's closed flag (Done if closed, otherwise Active) and reports their count below the table; /workload keeps them out of its population and lists them as unmapped.

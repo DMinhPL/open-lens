@@ -31,6 +31,10 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
     () => new Set(CFD_STAGES.map((stage) => stage.key)),
   );
 
+  // The Unmapped band only appears when some ticket is in a status no stage lists (decision D5).
+  const hasUnmapped = data.some((point) => point.unmapped > 0);
+  const shownStages = (stages: readonly (typeof CFD_STAGES)[number][]) => stages.filter((stage) => stage.key !== "unmapped" || hasUnmapped);
+
   function toggleStage(stage: CfdStage) {
     setVisibleStages((current) => {
       const next = new Set(current);
@@ -127,7 +131,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
                     labelStyle={{ color: ink.tooltip.titleColor }}
                     itemStyle={{ color: ink.tooltip.bodyColor }}
                   />
-                  {STACKING_ORDER.filter((stage) => visibleStages.has(stage.key))
+                  {shownStages(STACKING_ORDER).filter((stage) => visibleStages.has(stage.key))
                     .map((stage) => (
                       <Area
                         key={stage.key}
@@ -144,7 +148,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
               </ResponsiveContainer>
             </div>
             <div className="cfd-chart__legend flex shrink-0 flex-col gap-2 text-xs text-muted-foreground">
-              {CFD_STAGES.map((stage) => (
+              {shownStages(CFD_STAGES).map((stage) => (
                 <ChartLegendItem
                   key={stage.key}
                   color={stage.color}

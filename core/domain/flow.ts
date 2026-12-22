@@ -35,12 +35,12 @@ export function flowStageOn(wp: WorkPackage, dayEnd: Date, history: StatusHistor
     const status = statusAt(transitions, dayEnd);
     if (!status) return "unknown";
     const stage = status ? getCfdStage(status) : undefined;
-    return stage === undefined ? "backlog" : stage;
+    return stage === undefined ? "unmapped" : stage;
   }
   const current = getCfdStage(wp.statusLabel ?? wp.status);
   if (current === null) return null;
   if (current === "done") return new Date(wp.closedAt ?? wp.updatedAt) < dayEnd ? "done" : "unknown";
-  return current ?? "backlog";
+  return current ?? "unmapped";
 }
 
 export function computeFlowSnapshots(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById) {

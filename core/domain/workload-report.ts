@@ -1,5 +1,5 @@
 import { getCfdStage } from "@/core/domain/cfd-stages";
-import { getStatusGroup, canBeOverdue, type StatusGroup } from "@/core/domain/status-groups";
+import { getStatusGroup, canBeOverdue, hasStatusMapping, type StatusGroup } from "@/core/domain/status-groups";
 import { toMemberTicketRef } from "@/core/domain/pm-stats";
 import { effectiveDeadline, formatLocalDate, localDateStart } from "@/core/domain/local-time";
 import { getDeadlineUrgency } from "@/core/domain/work-package-filters";
@@ -31,12 +31,11 @@ export interface RemainingEffortByType { type: string; knownHours: number; known
 export interface RemainingEffort { knownHours: number; knownCount: number; eligibleCount: number; byType: RemainingEffortByType[]; }
 
 const INCLUDED_GROUPS = new Set<StatusGroup>(["open", "pending", "inProgress", "review"]);
-const KNOWN_STATUS_NAMES = new Set(["open", "new", "pending", "in progress", "inprogress", "resolved", "in review", "testing", "closed", "done", "developed", "cancelled", "rejected"]);
 
 function isPopulationItem(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): boolean {
   const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses);
   const type = wp.type.trim().toLowerCase();
-  return INCLUDED_GROUPS.has(group) && isMappedStatus(wp, statuses) && (type === "task" || type === "bug" || type === "user story");
+  return INCLUDED_GROUPS.has(group) && isMappedStatus(wp) && (type === "task" || type === "bug" || type === "user story");
 }
 
 function typeLabel(wp: WorkPackage): string {
@@ -86,9 +85,9 @@ function computeUnassigned(workPackages: WorkPackage[], statuses: OpenProjectSta
   return { total: committed.count + plannedBacklog.count + other.count, committed, plannedBacklog, other };
 }
 
-function isMappedStatus(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): boolean {
-  const name = (wp.statusLabel ?? wp.status).trim().toLowerCase();
-  return Boolean(statuses?.some((status) => status.name.trim().toLowerCase() === name)) || KNOWN_STATUS_NAMES.has(name) || getCfdStage(name) !== undefined;
+/** Mapped means listed in the shared status mappings; being in OpenProject's catalog is not enough (L8). */
+function isMappedStatus(wp: WorkPackage): boolean {
+  return hasStatusMapping(wp.statusLabel ?? wp.status);
 }
 
 export function computeAllTypeRemaining(workPackages: WorkPackage[], statuses: OpenProjectStatus[] | null | undefined): WorkloadReport {
@@ -98,7 +97,7 @@ export function computeAllTypeRemaining(workPackages: WorkPackage[], statuses: O
   const unmapped: MemberTicketRef[] = [];
   for (const wp of workPackages) {
     const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses);
-    if (!isMappedStatus(wp, statuses)) { unmapped.push(toMemberTicketRef(wp, statuses)); continue; }
+    if (!isMappedStatus(wp)) { unmapped.push(toMemberTicketRef(wp, statuses)); continue; }
     if (!INCLUDED_GROUPS.has(group)) continue;
     const type = wp.type.trim().toLowerCase();
     const ticket = toMemberTicketRef(wp, statuses);
@@ -131,7 +130,7 @@ export function computePriorityLoad(workPackages: WorkPackage[], statuses: OpenP
   const rows = new Map<string, PriorityLoadRow>();
   for (const wp of workPackages) {
     const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses);
-    if (!INCLUDED_GROUPS.has(group) || !isMappedStatus(wp, statuses)) continue;
+    if (!INCLUDED_GROUPS.has(group) || !isMappedStatus(wp)) continue;
     const normalizedType = wp.type.trim().toLowerCase();
     if (normalizedType !== "task" && normalizedType !== "bug" && normalizedType !== "user story") continue;
     const priority = wp.priorityLabel?.trim() || wp.priority?.trim() || "No priority";

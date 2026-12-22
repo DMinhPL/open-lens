@@ -9,6 +9,13 @@ export const CFD_STAGES = [
     statuses: [],
   },
   {
+    key: "unmapped",
+    label: "Unmapped status",
+    color: CHART_COLORS.yellow,
+    description: "Work in a status that no stage lists yet; add the status to a stage to place it.",
+    statuses: [],
+  },
+  {
     key: "backlog",
     label: "Backlog",
     color: CHART_COLORS.slate,

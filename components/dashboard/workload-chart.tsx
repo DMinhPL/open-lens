@@ -22,7 +22,6 @@ export function WorkloadChart({ data, onSegmentClick }: WorkloadChartProps) {
   const ink = useChartInk();
 
   const handleClick = (_event: ChartEvent, elements: ActiveElement[]) => {
-    console.log(elements)
     const element = elements[0];
     const entry = element ? data[element.index] : undefined;
     const segment = element ? SEGMENT_BY_DATASET[element.datasetIndex] : undefined;

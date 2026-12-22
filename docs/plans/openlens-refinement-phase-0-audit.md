@@ -222,7 +222,39 @@ Every change listed under a phase gets a regression fixture in the existing `scr
 
 Knowns: `hoh2n3` and `w6lgpp` are done; `hq2d1g` is in review (browser check pending).
 
-## 9. Limitations
+## 9. Phase 2 results (2026-12-22, R4–R5)
+
+**R4: Team Breakdown, donuts, workload labels.**
+- The Team Breakdown table now has:
+  - a drillable **Total** row;
+  - **Unassigned** pinned last and shaded;
+  - a drillable **Remaining** column (Open + Pending + Active);
+  - help text that lists every In Progress, QC and acceptance status from the shared mappings.
+- The status and type donuts show the ticket total and the as-of time, and their tooltips show each slice's count and %. The type donut no longer says "currently selected".
+- The /pm workload title and its dialog say "Unfinished" instead of "Open", and the leftover `console.log` is gone.
+- The `/workload` page still says "Open Task and Bug workload" and "Open tasks and bugs". It holds the owner's uncommitted changes, so it was left alone.
+
+**R5: unmapped statuses (D5).**
+- New shared `hasStatusMapping` in `status-groups.ts`.
+- **CFD and Burnup:** a Task/Bug in an unmapped status goes into a new "Unmapped status" band instead of Backlog. The band appears only when it is non-empty.
+- **/workload:** "Unmapped statuses" now uses the shared mapping instead of catalog membership (L8).
+- **Status donut:** statuses missing from the catalog are appended instead of dropped (L7).
+- **Team Breakdown (scoped interpretation of D5):** unmapped tickets keep their `isClosed` column placement, so the status columns still add up to Total. A drillable note under the table gives their count and status names.
+
+| Live check (PoPlay-CMS, 22 Sep–22 Dec) | Value |
+|---|---|
+| Total row = work packages | 409 = 409 (Overdue 20 = card, Done 296, Remaining 75) |
+| Unassigned row last | yes |
+| Unmapped tickets / CFD Unmapped band / /workload unmapped | 0 / 0 / 0 (as predicted: no effect today) |
+| Burnup total = sum of CFD bands | every day |
+| Status donut total | 409 |
+
+**Tests and checks:**
+- New `scripts/check-refinement-phase2.ts`, and Unmapped assertions in `scripts/check-cfd-stage-mapping.ts`.
+- All 23 offline checks, `tsc` and `eslint` pass.
+- The UI has not been checked in a browser.
+
+## 10. Limitations
 
 - Single project (PoPlay-CMS) and a single capture date. History is fetched as of today, so a later capture can differ.
 - Counts are scoped to what the read-only token can see; a 404 means not visible.
