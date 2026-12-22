@@ -23,17 +23,19 @@ export async function GET(request: Request) {
     let normalized = new Map<number, readonly import("@/core/domain/normalized-event").NormalizedEvent[]>();
     let historyCoverage: import("@/core/domain/types").FlowHistoryCoverage | undefined;
     const build = () => ({ ...computeDailyReport(accumulated, members, statuses, selectedDate, assignee, new Date(), normalized, history), historyCoverage });
+    let latestReport: ReturnType<typeof build> | undefined;
     await getWorkPackagesForProjectChunked(projectId, (chunk, receivedCount, totalCount) => {
       accumulated.push(...chunk);
-      if (throttle() && !signal.aborted) send({ data: build(), receivedCount, totalCount, done: false });
+      if (throttle() && !signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); }
     }, signal);
+    latestReport ??= build();
     const historyWorkPackages = accumulated.filter((wp) => ["task", "bug"].includes(wp.type.toLowerCase()));
     const result = await getStatusHistoryForWorkPackages(historyWorkPackages, statuses, signal, ({ coverage }) => {
       historyCoverage = { ...coverage, complete: coverage.loaded - coverage.empty, unsupported: 0, partial: coverage.total - coverage.loaded - coverage.failed - coverage.denied - coverage.aborted, terminal: coverage.failed + coverage.denied > 0 ? (coverage.loaded === 0 ? "error" : "partial") : coverage.loaded >= coverage.total ? "complete" : "partial" };
-      if (!signal.aborted) send({ phase: "history", coverage, data: build(), receivedCount: coverage.loaded, totalCount: coverage.total, done: false });
+      if (!signal.aborted) send({ phase: "history", coverage, data: latestReport!, receivedCount: coverage.loaded, totalCount: coverage.total, done: false });
     });
     history = new Map(result.history);
     normalized = new Map(result.normalized);
-    if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
+    if (!signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true }); }
   });
 }

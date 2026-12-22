@@ -17,8 +17,10 @@ export async function GET(request: Request) {
   return createSseResponse<StreamFrame<ReturnType<typeof computeMemberReport>>>(request, async ({ send, signal }) => {
     const statuses = await getStatuses(); const accumulated: WorkPackage[] = []; let history: StatusHistoryById = new Map(); let normalized = new Map(); const shouldEmit = createThrottle(300);
     const build = () => computeMemberReport(accumulated, member, range as DateRange, history, normalized);
-    await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) send({ data: build(), receivedCount, totalCount, done: false }); }, signal);
-    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug"), statuses, signal, (progress) => { if (!signal.aborted) send({ ...progress, data: build(), receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false }); });
-    history = result.history; normalized = result.normalized as typeof normalized; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
+    let latestReport: ReturnType<typeof build> | undefined;
+    await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); } }, signal);
+    latestReport ??= build();
+    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug"), statuses, signal, (progress) => { if (!signal.aborted) send({ ...progress, data: latestReport!, receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false }); });
+    history = result.history; normalized = result.normalized as typeof normalized; if (!signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true }); }
   });
 }

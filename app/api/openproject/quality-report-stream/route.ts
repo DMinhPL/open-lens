@@ -23,19 +23,21 @@ export async function GET(request: Request) {
     let coverage: FlowHistoryCoverage | undefined;
     const shouldEmit = createThrottle(300);
     const build = () => computeQualityReport(accumulated, range as DateRange, history, coverage, normalized);
+    let latestReport: ReturnType<typeof build> | undefined;
     await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => {
       accumulated.push(...items);
-      if (shouldEmit()) send({ data: build(), receivedCount, totalCount, done: false });
+      if (shouldEmit()) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); }
     }, signal);
+    latestReport ??= build();
     const result = await getStatusHistoryForWorkPackages(accumulated.filter(isQualityWorkPackage), statuses, signal, (progress) => {
       const c = progress.coverage;
       coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" };
-      if (!signal.aborted) send({ ...progress, data: build(), receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false });
+      if (!signal.aborted) send({ ...progress, data: latestReport!, receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false });
     });
     history = result.history;
     normalized = result.normalized;
     const c = result.coverage;
     coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" };
-    if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
+    if (!signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true }); }
   });
 }

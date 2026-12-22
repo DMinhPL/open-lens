@@ -52,6 +52,7 @@ export async function GET(request: Request) {
     let history: StatusHistoryById = new Map(); let normalized = new Map<number, readonly import("@/core/domain/normalized-event").NormalizedEvent[]>();
     let historyCoverage: HistoryCoverage | undefined;
     const shouldEmit = createThrottle(THROTTLE_MS);
+    let latestReport: ReturnType<typeof buildReport> | undefined;
 
     const buildReport = () => computeProjectManagerReport(accumulated, members, statuses, range, history, historyCoverage, normalized);
 
@@ -59,14 +60,15 @@ export async function GET(request: Request) {
       projectId,
       (newElements, receivedCount, totalCount) => {
         accumulated.push(...newElements);
-        if (shouldEmit()) send({ data: buildReport(), receivedCount, totalCount, done: false });
+        if (shouldEmit()) { latestReport = buildReport(); send({ data: latestReport, receivedCount, totalCount, done: false }); }
       },
       signal,
     );
+    latestReport ??= buildReport();
 
     const historyResult = await getStatusHistoryForWorkPackages(accumulated, statuses, signal, (progress) => {
       historyCoverage = progress.coverage;
-      if (!signal.aborted) send({ ...progress, data: buildReport(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false });
+      if (!signal.aborted) send({ ...progress, data: latestReport!, receivedCount: accumulated.length, totalCount: accumulated.length, done: false });
     });
     history = historyResult.history;
     normalized = historyResult.normalized as typeof normalized;
@@ -74,7 +76,8 @@ export async function GET(request: Request) {
 
     // Always send a final, complete frame: the last page may have been skipped by the throttle.
     if (!signal.aborted) {
-      send({ data: buildReport(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
+      latestReport = buildReport();
+      send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
     }
   });
 }
