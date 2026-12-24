@@ -73,8 +73,21 @@ assert.equal(deliveryRatePercent({ onTime: 34, n: 112 }), 30);
 assert.equal(deliveryRatePercent({ onTime: 14, n: 47 }), 30);
 assert.equal(deliveryRatePercent({ onTime: 0, n: 5 }), 0);
 assert.equal(deliveryRatePercent({ onTime: 0, n: 0 }), null);
+// --- Range is whole Asia/Ho_Chi_Minh days (UTC+7), not UTC days -------------------------------------
+{
+  // T40: Done 1 Feb 03:00 local = 31 Jan 20:00 UTC -> outside January (it used to count).
+  // T41: Done 1 Jan 05:00 local = 31 Dec 22:00 UTC -> inside January (it used to be dropped).
+  const items = [wp(40, "2026-02-10"), wp(41, "2026-01-10")];
+  const normalized = new Map<number, readonly NormalizedEvent[]>([
+    [40, [e(40, "2026-01-20T00:00:00Z", "In Progress"), e(40, "2026-01-31T20:00:00Z", "Done")]],
+    [41, [e(41, "2025-12-20T00:00:00Z", "In Progress"), e(41, "2025-12-31T22:00:00Z", "Done")]],
+  ]);
+  const ids = computeDeliveryReport(items, RANGE, normalized).items.map((x) => x.id);
+  assert.deepEqual(ids, [41], "completions are counted by the local day they happened");
+}
+
 assert.equal(formatDeliveryRate({ onTime: 34, n: 112 }), "34 / 112 (30%)");
 assert.equal(formatDeliveryRate({ onTime: 0, n: 0 }), "N/A (no eligible tickets)");
 assert.equal(formatDeliveryRate(undefined), "-");
 
-console.log("delivery report fixtures passed: baseline/proxy separation, deadline-at-start reconstruction, development overdue, rate percentages");
+console.log("delivery report fixtures passed: baseline/proxy separation, deadline-at-start reconstruction, development overdue, rate percentages, local-day range");

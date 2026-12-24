@@ -19,6 +19,7 @@ import { useChartInk } from "@/core/colors/use-chart-colors";
 import type { CycleTimePoint } from "@/core/domain/types";
 import type { CoverageLabel } from "@/core/domain/coverage-label";
 import { nearestRankPercentile } from "@/core/domain/percentile";
+import { PercentileExplainer } from "./percentile-explainer";
 import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
 
@@ -148,7 +149,10 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
               <p>Each point is one ticket. Higher points took more calendar days.</p>
               <p>Look for clusters and high outliers to understand typical delivery time and unusually slow work. Select a point to inspect its ticket details.</p>
               <p className="cycle-time-chart__help-note rounded-md bg-muted p-3 text-xs">{metric === "lead" ? "Lead time = creation → start of the final completed run, read from status history. Tickets whose completion date is only estimated (no history) are left out and counted below the chart." : "Cycle time = first In Progress → start of the final completed run; reopened time included; each ticket counted once."}</p>
-              <p>Dates are in Asia/Ho_Chi_Minh time. P50/P85 use the nearest-rank rule, the same as Flow Analytics. A completion recorded before its start is treated as bad data and left out.</p>
+              <hr className="cycle-time-chart__help-divider my-3" />
+              <PercentileExplainer values={values} metricLabel={metricLabel} />
+              <hr className="cycle-time-chart__help-divider my-3" />
+              <p className="text-xs">Dates are in Asia/Ho_Chi_Minh time. A completion recorded before its start is treated as bad data and left out.</p>
             </div>
           </ChartHelpDialog>
         </CardAction>

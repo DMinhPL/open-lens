@@ -20,7 +20,7 @@ import type {
 } from "@/core/domain/types";
 import { DUMMY_STATUS_NAMES } from "@/core/colors/status-colors";
 import { getDateRangeBounds, getTrendGranularity, isWithinDateRange } from "@/core/domain/date-range";
-import { addLocalDays, formatLocalDate, localDateLabel, startOfLocalDay } from "@/core/domain/local-time";
+import { addLocalDays, addLocalMonths, formatLocalDate, localDateLabel, startOfLocalDay } from "@/core/domain/local-time";
 import { isCompletedStatus, resolveCompletionDate } from "@/core/domain/completion";
 import { localWeekBuckets } from "@/core/domain/week-buckets";
 
@@ -42,10 +42,13 @@ function startOfMonth(date: Date): Date {
   return new Date(`${local.slice(0, 8)}01T00:00:00+07:00`);
 }
 
+/**
+ * Start of the local month `months` months from `date`'s month. Steps the local calendar: local
+ * midnight on the 1st is 17:00 UTC on the previous day, so shifting its UTC month drifts to the
+ * 30th/31st and stalls the trend bucket loop.
+ */
 function addMonths(date: Date, months: number): Date {
-  const d = startOfMonth(date);
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d;
+  return addLocalMonths(startOfMonth(date), months);
 }
 
 function startOfQuarter(date: Date): Date {

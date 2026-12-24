@@ -1,7 +1,7 @@
 /**
  * Shared wire format for every progressive ("streamed") paginated endpoint.
  *
- * Server (`createSseResponse`) and client (`useSseStream`) both import this, so the two sides can
+ * Server (`createSseResponse`) and client (`readSseStream`) both import this, so the two sides can
  * never drift apart. `TData` is whatever you want to show progressively (a report, a list, a map…).
  */
 export interface StreamFrame<TData> {

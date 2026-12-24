@@ -22,7 +22,11 @@ export interface FlowReport {
   byStage: FlowSegment[];
   byAssignee: FlowSegment[];
   startNotObserved: number;
+  /** The tickets behind `startNotObserved`. */
+  startNotObservedTickets: MemberTicketRef[];
   userStoriesNotCovered: number;
+  /** The tickets behind `userStoriesNotCovered`. */
+  userStoryTickets: MemberTicketRef[];
   historyCoverage?: FlowHistoryCoverage;
   aging: FlowAgingRow[];
   agingByStage: FlowSegment[];
@@ -48,12 +52,13 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   const criticalDays = options.criticalDays ?? AGING_CRITICAL_DAYS;
   const taskBugs = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
   const lifecycleCycleTime = computeLifecycleCycleTime(taskBugs, range, history);
-  const userStoriesNotCovered = workPackages.filter((wp) => wp.type === "User Story").length;
+  const userStoryTickets = workPackages.filter((wp) => wp.type === "User Story").map(ref);
   const stage = new Map<string, MemberTicketRef[]>();
   const assignee = new Map<string, MemberTicketRef[]>();
-  let startNotObserved = 0;
+  const startNotObservedTickets: MemberTicketRef[] = [];
   const aging: FlowAgingRow[] = [];
   const residenceSamples = new Map<string, number[]>();
+  const residenceTickets = new Map<string, MemberTicketRef[]>();
   const pendingDurations: FlowPendingDuration[] = [];
   const excluded = new Map<string, { noHistory: number; unknown: number }>();
   const flag = (days: number | null): AgingFlag => days === null ? "unknown" : days >= criticalDays ? "critical" : days >= warningDays ? "warning" : "ok";
@@ -71,10 +76,15 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
       else if (!stageHistory.length) bucket.unknown++;
       for (const stage of ["backlog", "pending", "inProgress", "qc"] as const) {
         if (!stageHistory.some((transition) => transition.stage === stage)) continue;
+        // Sample only tickets that spent time in the stage inside the range: a stay that ended before
+        // the range would add a 0 and pull P50/P85 down (same rule as pendingDurations below).
+        const residence = stageResidence(stageHistory, stage, asOf, range);
+        if (residence <= 0) continue;
         const sampleKey = `${type}:${stage}`;
         const values = residenceSamples.get(sampleKey) ?? [];
-        values.push(stageResidence(stageHistory, stage, asOf, range));
+        values.push(residence);
         residenceSamples.set(sampleKey, values);
+        residenceTickets.set(sampleKey, [...(residenceTickets.get(sampleKey) ?? []), ref(wp)]);
       }
       const pendingDays = stageResidence(stageHistory, "pending", asOf, range);
       if (pendingDays > 0) pendingDurations.push({ ticket: ref(wp), type: wp.type as "Task" | "Bug", pendingDays });
@@ -83,7 +93,7 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
     const currentStatus = (wp.statusLabel ?? wp.status).trim().toLowerCase();
     const currentStage = getCfdStage(wp.statusLabel ?? wp.status);
     if (!started) {
-      if (currentStage === "inProgress" || currentStage === "pending" || currentStage === "qc") startNotObserved++;
+      if (currentStage === "inProgress" || currentStage === "pending" || currentStage === "qc") startNotObservedTickets.push(ref(wp));
       continue;
     }
     if (isCompletedStatus(wp.statusLabel) || CFD_EXCLUDED_STATUS_SET.has(currentStatus) || !currentStage || currentStage === "done") continue;
@@ -103,7 +113,7 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   for (const type of ["Task", "Bug"] as const) for (const stage of ["backlog", "pending", "inProgress", "qc"] as const) {
     const values = residenceSamples.get(`${type}:${stage}`) ?? [];
     const x = excluded.get(type) ?? { noHistory: 0, unknown: 0 };
-    timeInStatus.push({ stage, type, medianDays: percentile(values, 0.5), p85Days: percentile(values, 0.85), n: values.length, excludedNoHistory: x.noHistory, excludedUnknownInitialState: x.unknown, lowConfidence: values.length < LOW_CONFIDENCE_SAMPLE_SIZE });
+    timeInStatus.push({ stage, type, medianDays: percentile(values, 0.5), p85Days: percentile(values, 0.85), n: values.length, excludedNoHistory: x.noHistory, excludedUnknownInitialState: x.unknown, lowConfidence: values.length < LOW_CONFIDENCE_SAMPLE_SIZE, tickets: residenceTickets.get(`${type}:${stage}`) ?? [] });
   }
   const pendingSummary: FlowPendingSummary[] = (["Task", "Bug"] as const).map((type) => {
     const values = pendingDurations.filter((row) => row.type === type).map((row) => row.pendingDays);
@@ -125,16 +135,16 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
     let cancelledFromUnfinished = 0;
     for (const wp of taskBugs) {
       const transitions = history.get(wp.id) ?? [];
-      if (inBucket(wp.createdAt)) lists.inflow.push(ref(wp));
+      if (inBucket(wp.createdAt)) lists.inflow.push({ ...ref(wp), eventAt: wp.createdAt });
       const completion = resolveCompletionDate(wp, history);
-      if (isCompletedStatus(wp.statusLabel) && inBucket(completion.at)) lists.outflow.push(ref(wp));
+      if (isCompletedStatus(wp.statusLabel) && inBucket(completion.at)) lists.outflow.push({ ...ref(wp), eventAt: completion.at });
       const orderedTransitions = [...transitions].sort((a, b) => a.at.localeCompare(b.at));
       for (let transitionIndex = 0; transitionIndex < orderedTransitions.length; transitionIndex++) {
         const transition = orderedTransitions[transitionIndex];
         const before = orderedTransitions[transitionIndex - 1]?.status.trim().toLowerCase() ?? ""; const after = transition.status.trim().toLowerCase();
-        if (inBucket(transition.at) && ["done", "developed", "confirmed", "closed"].includes(before) && !["done", "developed", "confirmed", "closed", "cancelled", "rejected"].includes(after)) { reopenedEvents++; lists.reopened.push(ref(wp)); }
+        if (inBucket(transition.at) && ["done", "developed", "confirmed", "closed"].includes(before) && !["done", "developed", "confirmed", "closed", "cancelled", "rejected"].includes(after)) { reopenedEvents++; lists.reopened.push({ ...ref(wp), eventAt: transition.at }); }
         if (inBucket(transition.at) && ["cancelled", "rejected"].includes(after)) {
-          lists.cancelled.push(ref(wp));
+          lists.cancelled.push({ ...ref(wp), eventAt: transition.at });
           if (["backlog", "pending", "in progress", "inprogress", "qc", "open", "new"].includes(before)) cancelledFromUnfinished++;
         }
       }
@@ -158,6 +168,7 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   const agingByStage = segments(new Map([...stage.keys()].map((key) => [key, aging.filter((row) => row.stage === key)])));
   // WIP is the reconciled visible population: aging rows plus tickets whose start
   // was not observed. Unknown/unmapped statuses are not silently added to WIP.
+  const startNotObserved = startNotObservedTickets.length;
   const currentWip = aging.length + startNotObserved;
-  return { currentWip, byStage: segments(stage), byAssignee: segments(assignee), startNotObserved, userStoriesNotCovered, historyCoverage, aging, agingByStage, timeInStatus, pendingDurations, pendingSummary, netMovement, netMovementRange, weekly, cycleTime: lifecycleCycleTime.points, cycleTimeExcludedCount: lifecycleCycleTime.excludedCount, asOf, generatedAt: new Date().toISOString() };
+  return { currentWip, byStage: segments(stage), byAssignee: segments(assignee), startNotObserved, startNotObservedTickets, userStoriesNotCovered: userStoryTickets.length, userStoryTickets, historyCoverage, aging, agingByStage, timeInStatus, pendingDurations, pendingSummary, netMovement, netMovementRange, weekly, cycleTime: lifecycleCycleTime.points, cycleTimeExcludedCount: lifecycleCycleTime.excludedCount, asOf, generatedAt: new Date().toISOString() };
 }

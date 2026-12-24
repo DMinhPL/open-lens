@@ -147,6 +147,8 @@ export interface FlowResidenceSummary {
   excludedNoHistory: number;
   excludedUnknownInitialState: number;
   lowConfidence: boolean;
+  /** The `n` tickets behind the median/P85, so the count can be drilled into. */
+  tickets: MemberTicketRef[];
 }
 
 export interface FlowPendingDuration {
@@ -423,6 +425,8 @@ export interface MemberTicketRef {
   typeColumn: "task" | "bug" | "other";
   statusColumn: "open" | "pending" | "active" | "done" | "cancelled";
   overdue: boolean;
+  /** When the event that put the ticket in this list happened (e.g. created, completed); ISO time. Only event-based lists set it. */
+  eventAt?: string;
 }
 
 export interface WorkloadAgingMember {

@@ -1,6 +1,6 @@
 # Progressive Paginated Stream (SSE + parallel pagination)
 
-A self-contained guide. Copy the 4 files below into **any Next.js (App Router) + React project** and use them right away. No external dependencies.
+How OpenLens streams large reports from OpenProject to the browser. Layers 1 and 2 (server) are self-contained and portable; layer 3 (client) is built on this app's RTK Query store, so the browser keeps finished reports and doesn't restream them on every visit.
 
 ---
 
@@ -18,7 +18,7 @@ An upstream API returns a large dataset **page by page** (say 200 records per pa
 ### When NOT to use it
 
 - The result is only correct once **all** data is present (for example, a global sort). Use a plain JSON response instead.
-- The upstream uses **cursor pagination** (`nextCursor`, no `total`): pages depend on each other, so they can't be fetched in parallel (see section 9).
+- The upstream uses **cursor pagination** (`nextCursor`, no `total`): pages depend on each other, so they can't be fetched in parallel (see section 10).
 
 ---
 
@@ -38,8 +38,8 @@ An upstream API returns a large dataset **page by page** (say 200 records per pa
  └──────┬─────────────────────────────────┘
         │  data: {...}\n\n      (contract: StreamFrame<T> in types.ts)
  ┌──────▼─────────────────────────────────┐
- │ LAYER 3  use-sse-stream.ts  (client)   │  useSseStream<T>(url | null)
- │ Read frames, update React state        │
+ │ LAYER 3  client (RTK Query)            │  useReportStream(descriptor, query | null)
+ │ Read frames, cache the final report    │  readSseStream · reportStream endpoint
  └────────────────────────────────────────┘
 ```
 
@@ -47,19 +47,19 @@ The layers talk to each other only through the **`StreamFrame<T>` contract**, so
 
 ### Runtime flow
 
-1. A component calls `useSseStream<T>(url)`.
+1. A page calls its feature hook (e.g. `useFlowReportStream(query)`), which calls `useReportStream(descriptor, query)`. A fresh cached report is returned straight away and steps 2–7 are skipped.
 2. The route validates its parameters. On failure it returns a plain JSON 400 and **never opens a stream**.
 3. The route opens the stream (`createSseResponse`) and runs the "producer" you write.
 4. `fetchAllPages` fetches page 1, learns `total`, then N workers fetch the remaining pages.
 5. Each time a page arrives, `onChunk` adds the items to an accumulator. If the throttle allows, it computes a partial result and `send`s a `done: false` frame.
 6. When everything is fetched, it always `send`s one final `done: true` frame with the complete result.
-7. The hook receives each frame and calls `setState`; React re-renders.
+7. The `reportStream` endpoint reads each frame (`readSseStream`) and stores it as in-flight progress (`streamProgress` slice); the final frame becomes the cached RTK Query result. The hook re-renders the page from both.
 
 ### Failure handling (built into layers 1 and 2)
 
 | Situation | Behavior |
 |---|---|
-| User changes the query or leaves the page | Hook calls `abort()` → server's `request.signal` fires → in-flight upstream requests are cancelled → stream closes |
+| User changes the query or leaves the page | Hook aborts the still-running request → server's `request.signal` fires → in-flight upstream requests are cancelled → stream closes. A finished (cached) report is kept |
 | One page fails | All workers stop immediately; the error is sent to the client as an `event: error` frame |
 | Client already disconnected but the server still calls `send` | Silently ignored |
 | Every case | `finally` always closes the stream, so no connection is left hanging |
@@ -70,13 +70,18 @@ The layers talk to each other only through the **`StreamFrame<T>` contract**, so
 
 ```
 core/streaming/
-├── types.ts              # StreamFrame<T> contract (shared by server + client)
-├── paginated-fetch.ts    # LAYER 1
-├── sse.ts                # LAYER 2 (server)
-└── use-sse-stream.ts     # LAYER 3 (client, "use client")
+├── types.ts                   # StreamFrame<T> contract (shared by server + client)
+├── paginated-fetch.ts         # LAYER 1
+├── sse.ts                     # LAYER 2 (server)
+├── read-sse-stream.ts         # LAYER 3: fetch + parse frames (pure async, no React/Redux)
+├── stream-progress-slice.ts   # LAYER 3: in-flight progress per stream (Redux)
+├── report-stream.ts           # LAYER 3: defineReportStream(): one descriptor per report
+└── use-report-stream.ts       # LAYER 3: the hook pages use ("use client")
+core/api/
+└── report-stream-api.ts       # LAYER 3: the shared `reportStream` RTK Query endpoint
+feature/**/use-*-report-stream.ts  # one descriptor + 3-line hook per report
+scripts/check-report-stream.ts     # end-to-end check of layer 3 against a fake SSE server
 ```
-
-> The `@/` alias is only needed in your own application code. These 4 files import each other with relative paths (`./types`).
 
 ---
 
@@ -280,138 +285,30 @@ export function createThrottle(intervalMs: number): (force?: boolean) => boolean
 }
 ```
 
-### 4.4 `use-sse-stream.ts`: LAYER 3 (client)
+### 4.4 LAYER 3 (client): cached report streams
 
-```ts
-"use client";
+The client is not copied here; read the files, each starts with a comment explaining its part. In order of a request:
 
-import { useEffect, useState } from "react";
-import type { StreamFrame } from "./types";
+| File | Responsibility |
+|---|---|
+| `feature/**/use-*-report-stream.ts` | Defines the report: `defineReportStream({ path, params, freshForSeconds })`, and exports a hook that calls `useReportStream`. |
+| `core/streaming/use-report-stream.ts` | Builds the cache key (`{ url, scope }`), subscribes to the `reportStream` query, merges cached report + in-flight progress into `{ report, receivedCount, totalCount, isComplete, isLoading, error, lastUpdated, refresh }`. Cancels a running stream when the page leaves or the query changes. |
+| `core/api/report-stream-api.ts` | The one RTK Query endpoint for all reports. `queryFn` runs `readSseStream`, dispatches progress, and returns the final frame as the cached result. |
+| `core/streaming/stream-progress-slice.ts` | Frames that arrived before the stream finished: `started → frameReceived × N → finished` (or `failed`, keeping the partial report). |
+| `core/streaming/read-sse-stream.ts` | `fetch` + `getReader()`, SSE parsing, `StreamError` for server/HTTP errors. |
 
-export interface SseStreamState<TData> {
-  data: TData | null;
-  receivedCount: number;
-  totalCount: number;
-  isComplete: boolean;
-  isLoading: boolean;
-  error: string | null;
-}
+**Caching rules**
 
-type StateWithUrl<TData> = SseStreamState<TData> & { url: string | null };
+| Rule | Value | Where |
+|---|---|---|
+| Cache identity | stream URL + **scope** (data source, instance, signed-in user) | `useStreamScope` in `use-report-stream.ts` |
+| Shown without restreaming | `freshForSeconds` per report: 300 s, Daily Monitor 60 s | feature descriptors |
+| Older copy | shown at once, restreamed in the background (`StreamStatus` shows "Updating"), then replaced | `refetchOnMountOrArgChange` |
+| Kept after the last page using it leaves | 600 s | `KEEP_UNUSED_SECONDS` in `report-stream-api.ts` |
+| Only cached | the final `done: true` report. Partial reports are never cached as final. | `queryFn` |
+| Restream everything on screen | `dispatch(openLensApi.util.invalidateTags(["ReportStream"]))` | |
 
-function initialState<TData>(url: string | null, isLoading = false): StateWithUrl<TData> {
-  return { data: null, receivedCount: 0, totalCount: 0, isComplete: false, isLoading, error: null, url };
-}
-
-/** Splits a text buffer into complete SSE events + the unfinished remainder. */
-function splitEvents(buffer: string): { events: string[]; rest: string } {
-  const events = buffer.replace(/\r\n/g, "\n").split("\n\n");
-  return { events: events.slice(0, -1), rest: events[events.length - 1] ?? "" };
-}
-
-/** Extracts `{ isError, json }` from one raw SSE event, or `null` if it has no data line. */
-function parseEvent(raw: string): { isError: boolean; json: string } | null {
-  const dataLine = raw.split("\n").find((line) => line.startsWith("data:"));
-  if (!dataLine) return null;
-  const json = dataLine.slice("data:".length).trim();
-  if (!json) return null;
-  return { isError: raw.includes("event: error"), json };
-}
-
-/**
- * Pass `null` to skip (like RTK Query's `skipToken`). The URL itself is the key: when it
- * changes, the previous stream is aborted and the old values are hidden immediately.
- */
-export function useSseStream<TData>(url: string | null): SseStreamState<TData> {
-  const [state, setState] = useState<StateWithUrl<TData>>(() => initialState<TData>(null));
-
-  useEffect(() => {
-    if (url === null) {
-      setState(initialState<TData>(null));
-      return;
-    }
-
-    const controller = new AbortController();
-    let cancelled = false;
-    setState(initialState<TData>(url, true));
-
-    async function run(target: string) {
-      try {
-        const res = await fetch(target, { signal: controller.signal });
-        if (!res.ok || !res.body) {
-          const message = await res.text().catch(() => "");
-          throw new Error(message || `Request failed with status ${res.status}`);
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (!cancelled) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          const { events, rest } = splitEvents(buffer);
-          buffer = rest; // keep the half-received tail for the next read
-
-          for (const raw of events) {
-            if (cancelled) break;
-            const evt = parseEvent(raw);
-            if (!evt) continue;
-
-            if (evt.isError) {
-              const { error } = JSON.parse(evt.json) as { error: string };
-              setState((prev) => ({ ...prev, isLoading: false, error }));
-              continue;
-            }
-
-            const frame = JSON.parse(evt.json) as StreamFrame<TData>;
-            setState((prev) => ({
-              ...prev,
-              data: frame.data ?? prev.data,
-              receivedCount: frame.receivedCount,
-              totalCount: frame.totalCount,
-              isComplete: frame.done,
-              isLoading: false,
-              error: frame.done ? null : prev.error,
-            }));
-          }
-        }
-      } catch (err) {
-        if (cancelled || controller.signal.aborted) return;
-        setState((prev) => ({
-          ...prev,
-          isLoading: false,
-          error: err instanceof Error ? err.message : "Request failed",
-        }));
-      }
-    }
-
-    void run(url);
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [url]);
-
-  // Effects run after render: hide the previous URL's values right away so a changed
-  // query can never flash stale progress while the new stream is starting.
-  if (state.url !== url) return initialState<TData>(url, url !== null);
-
-  return {
-    data: state.data,
-    receivedCount: state.receivedCount,
-    totalCount: state.totalCount,
-    isComplete: state.isComplete,
-    isLoading: state.isLoading,
-    error: state.error,
-  };
-}
-```
-
----
+Nothing streams until the connection settings (and the signed-in user) are known, so a report is never cached under the wrong account. Switching account or dummy/live data changes the scope, so other users' cached reports are never shown.
 
 ## 5. Recipe for a new API (3 steps)
 
@@ -466,33 +363,55 @@ export async function GET(request: Request) {
 }
 ```
 
-### Step 2: Use it in a component
+### Step 2: Describe the report and wrap the hook (`feature/orders/use-orders-report-stream.ts`)
+
+```ts
+"use client";
+import { defineReportStream } from "@/core/streaming/report-stream";
+import { useReportStream, type ReportStreamState } from "@/core/streaming/use-report-stream";
+
+export interface OrdersReportStreamQuery { shopId: number }
+
+export const ordersReportStream = defineReportStream<OrderStats, OrdersReportStreamQuery>({
+  path: "/api/orders-stream",
+  params: ({ shopId }) => ({ shopId }),
+  freshForSeconds: 300,
+});
+
+export function useOrdersReportStream(query: OrdersReportStreamQuery | null): ReportStreamState<OrderStats> {
+  return useReportStream(ordersReportStream, query);
+}
+```
+
+### Step 3: Use it in a component
 
 ```tsx
-"use client";
-import { useSseStream } from "@/core/streaming/use-sse-stream";
-
 export function OrdersPanel({ shopId }: { shopId: number | null }) {
-  const s = useSseStream<OrderStats>(shopId ? `/api/orders-stream?shopId=${shopId}` : null);
-
-  if (s.error) return <p>Error: {s.error}</p>;
-  if (s.isLoading) return <p>Connecting...</p>;
+  const s = useOrdersReportStream(shopId ? { shopId } : null);
   return (
     <>
-      {!s.isComplete && <progress value={s.receivedCount} max={s.totalCount} />}
-      <Stats value={s.data} />
+      <StreamStatus pageClassName="orders-panel__status" {...s} />
+      {s.report ? <Stats value={s.report} /> : null}
     </>
   );
 }
 ```
 
-### Step 3: There is no step 3
-
-Abort handling, errors, headers, closing the stream and SSE parsing are all in the library.
+Abort handling, errors, headers, closing the stream, SSE parsing and caching are all in the library.
 
 ---
 
-## 6. Checklist when applying it
+## 6. Debugging a report stream
+
+1. **Redux DevTools → `openLensApi.queries`**: one entry per report, named `reportStream({"scope":"…","url":"/api/openproject/…-stream?…"})`. `status`, `fulfilledTimeStamp` and `data.completedAt` say whether the page is showing a cached copy and how old it is.
+2. **Redux DevTools → action log**: `streamProgress/started`, `streamProgress/frameReceived` (with `receivedCount`/`totalCount`), then `streamProgress/finished` or `streamProgress/failed`. No `frameReceived` → the request never streamed; check the Network tab.
+3. **Network tab → the `-stream` request → EventStream/Response**: the raw `data:` frames from layer 2. An `event: error` frame is a server-side failure; its message is what the page shows.
+4. **Wrong or stale numbers after switching account or dummy/live**: compare the `scope` in the cache key with the current settings.
+5. **Layer 3 regression check**: `npx tsx scripts/check-report-stream.ts` (progress, cache hit, refresh, server error, cancel, scope, reset).
+
+---
+
+## 7. Checklist when applying it
 
 - [ ] The route has `export const dynamic = "force-dynamic"` if Next.js might cache it (App Router).
 - [ ] `fetchPage` **forwards `signal` to `fetch`**, otherwise in-flight requests can't be cancelled.
@@ -500,12 +419,12 @@ Abort handling, errors, headers, closing the stream and SSE parsing are all in t
 - [ ] `firstPage` is right: is the API 1-based or 0-based?
 - [ ] `total` is the total across **all** pages, not the record count of the current page.
 - [ ] A final `done: true` frame is always sent.
-- [ ] `onChunk` logic does not depend on page order (see section 7).
-- [ ] `concurrency` is reasonable for the upstream (section 8).
+- [ ] `onChunk` logic does not depend on page order (see section 8).
+- [ ] `concurrency` is reasonable for the upstream (section 9).
 
 ---
 
-## 7. Behavior to keep in mind
+## 8. Behavior to keep in mind
 
 - **Pages can arrive out of order** (page 5 can finish before page 3). `onChunk` only receives new records; if you need ordering, sort in your accumulator.
 - **Throttle applies to partial frames only.** The final `done: true` frame should not go through it.
@@ -514,7 +433,7 @@ Abort handling, errors, headers, closing the stream and SSE parsing are all in t
 
 ---
 
-## 8. Choosing `concurrency`
+## 9. Choosing `concurrency`
 
 | Value | When |
 |---|---|
@@ -526,17 +445,17 @@ If you hit 429 (Too Many Requests), lower it and/or add retry with backoff insid
 
 ---
 
-## 9. Limits and extensions
+## 10. Limits and extensions
 
 - **Cursor pagination** (no `total`, each page returns `nextCursor`): pages depend on each other, so they can't be parallelized. You need a sequential variant, for example `fetchAllByCursor({ fetchNext: (cursor) => ({ items, nextCursor }) })`, calling `onChunk` after each page. Layers 2 and 3 stay unchanged.
 - **Retry/backoff:** not included. Put it inside each API's `fetchPage`.
 - **Multiple sources at once** (e.g. two APIs): call several `fetchAllPages` in the same producer, sharing one accumulator and one `shouldEmit`; sum the totals manually.
-- **Frameworks other than Next.js:** layers 1 and 3 work as-is. Layer 2 relies only on Web Standards (`Request`, `Response`, `ReadableStream`), so it runs on any runtime that supports them (Next.js, Remix, SvelteKit, Hono, Cloudflare Workers, Deno, Bun). Pass the `Request` to `createSseResponse` and return its `Response`.
-- **Using `EventSource` instead of `fetch`:** simpler, but it can't cleanly cancel upstream work and can't send custom headers. The hook uses `fetch` + `getReader()` for that reason.
+- **Frameworks other than Next.js:** layer 1 and `read-sse-stream.ts` work as-is; the rest of layer 3 needs Redux Toolkit. Layer 2 relies only on Web Standards (`Request`, `Response`, `ReadableStream`), so it runs on any runtime that supports them (Next.js, Remix, SvelteKit, Hono, Cloudflare Workers, Deno, Bun). Pass the `Request` to `createSseResponse` and return its `Response`.
+- **Using `EventSource` instead of `fetch`:** simpler, but it can't cleanly cancel upstream work and can't send custom headers. `readSseStream` uses `fetch` + `getReader()` for that reason.
 
 ---
 
-## 10. Quick test of Layer 1 (no server needed)
+## 11. Quick test of Layer 1 (no server needed)
 
 `fetchAllPages` is pure logic, so you can test it with a fake `fetchPage`:
 

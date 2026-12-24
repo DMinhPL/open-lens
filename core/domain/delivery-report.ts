@@ -1,3 +1,4 @@
+import { isWithinDateRange } from "@/core/domain/date-range";
 import { addLocalDays, effectiveDeadline, localDateStart } from "@/core/domain/local-time";
 import { effectiveDeadlineAt, ownerAt } from "@/core/domain/lifecycle";
 import { isOverdue } from "@/core/domain/pm-stats";
@@ -12,8 +13,9 @@ export interface DeliveryOverdueTicket { id: number; subject: string; type: "Tas
 export interface DeliveryReport { baseline: DeliveryRate; proxy: DeliveryRate; noDeadlineExcluded: number; slippage: { slippedItems: number; medianSlipDays: number | null; tickets: DeliveryItem[] }; overdueOpen: number; overdueOpenTickets: DeliveryOverdueTicket[]; items: DeliveryItem[]; }
 
 const day = 86400000;
+/** First development completion in the range; the range is whole Asia/Ho_Chi_Minh days, like every other /pm metric. */
 function completion(events: readonly NormalizedEvent[], type: string, range: DateRange): NormalizedEvent | undefined {
-  return [...events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)).find((e) => e.kind === "status" && new Date(e.occurredAt) >= new Date(`${range.from}T00:00:00Z`) && new Date(e.occurredAt) <= new Date(`${range.to}T23:59:59.999Z`) && (type === "Bug" ? e.after?.trim().toLowerCase() === "resolved" : ["developed", "done"].includes(e.after?.trim().toLowerCase() ?? "")));
+  return [...events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)).find((e) => e.kind === "status" && isWithinDateRange(e.occurredAt, range) && (type === "Bug" ? e.after?.trim().toLowerCase() === "resolved" : ["developed", "done"].includes(e.after?.trim().toLowerCase() ?? "")));
 }
 function onOrBeforeLocalDay(at: string, deadline: string): boolean {
   const start = localDateStart(deadline); return start ? new Date(at).getTime() <= addLocalDays(start, 1).getTime() - 1 : false;

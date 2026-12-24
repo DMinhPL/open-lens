@@ -19,6 +19,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StreamStatus } from "@/components/streaming/stream-status";
 import type { WorkloadGroupBy } from "@/core/domain/types";
 
 type WorkloadView = "network" | "chart";
@@ -50,14 +51,24 @@ export default function WorkloadPage() {
   const hasValidProject = projectId !== null && Number.isSafeInteger(projectId) && projectId > 0;
   const {
     data,
-    isFetching: loading,
+    isFetching: legacyLoading,
     error: queryError,
   } = useGetProjectWorkloadQuery(hasValidProject ? projectId : skipToken);
-  const error = queryError ? (queryError as { message?: string }).message ?? "Request failed" : null;
+  const legacyError = queryError ? (queryError as { message?: string }).message ?? "Request failed" : null;
   const workPackages = useMemo(() => data?.workPackages ?? [], [data]);
   const members = useMemo(() => data?.members ?? [], [data]);
   const projectName = projects.find((candidate) => candidate.id === projectId)?.name ?? "Selected project";
-  const { report: extendedReport } = useWorkloadReportStream(hasValidProject ? projectId : null);
+  const {
+    report: extendedReport,
+    receivedCount,
+    totalCount,
+    isComplete,
+    isLoading,
+    error,
+    lastUpdated,
+    refresh,
+  } = useWorkloadReportStream(hasValidProject ? { projectId } : null);
+  const streamLoading = !extendedReport && isLoading;
 
   // Only Task/Bug whose development is not finished (Open, Pending, In Progress); same rule as the PM page.
   const workload = useMemo(
@@ -85,12 +96,23 @@ export default function WorkloadPage() {
     );
   }
 
-  if (error) {
-    return <p className="workload-page__error text-sm text-destructive">Failed to load data: {error}</p>;
-  }
-
   return (
-    <div className="workload-page flex flex-col gap-4">
+    <div className="workload-page relative flex flex-col gap-4" aria-busy={streamLoading || (Boolean(extendedReport) && !isComplete && !error)}>
+      <StreamStatus
+        pageClassName="workload-page__status"
+        report={extendedReport}
+        receivedCount={receivedCount}
+        totalCount={totalCount}
+        isComplete={isComplete}
+        isLoading={isLoading}
+        error={error}
+        lastUpdated={lastUpdated}
+        refresh={refresh}
+        loadingLabel="Loading workload report"
+        updatingLabel="Updating workload report"
+        initialErrorLabel="Failed to load workload report"
+        refreshErrorLabel="Workload report refresh failed; showing partial report"
+      />
       <Card className="workload-page__card">
         <CardHeader className="workload-page__header flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle className="workload-page__title text-sm font-medium">
@@ -127,7 +149,7 @@ export default function WorkloadPage() {
           </div>
         </CardHeader>
         <CardContent className="workload-page__content">
-          {loading ? (
+          {legacyLoading ? (
             <Skeleton className="workload-page__loading h-64 w-full" />
           ) : view === "network" ? (
             <AgentNetwork
@@ -152,6 +174,7 @@ export default function WorkloadPage() {
               onSegmentClick={(entry, segment) => setSelection(workloadSegmentSelection(entry, segment))}
             />
           )}
+          {legacyError ? <p className="workload-page__legacy-error mt-3 text-sm text-destructive">Failed to load legacy workload data: {legacyError}</p> : null}
           <p className="workload-page__note mt-3 text-xs text-muted-foreground">
             Tasks and Bugs not yet finished by development (Open, Pending or In Progress). QC (Resolved, In
             Reviewed) and finished work are excluded. Current snapshot: the date range does not change this chart.
@@ -166,7 +189,15 @@ export default function WorkloadPage() {
           />
         </CardContent>
       </Card>
-      {extendedReport ? (
+      {streamLoading ? (
+        <Card className="workload-page__card" aria-label="Loading workload report">
+          <CardContent className="workload-page__stream-loading space-y-3 pt-6">
+            <Skeleton className="h-8 w-1/3" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </CardContent>
+        </Card>
+      ) : extendedReport ? (
         <>
           {extendedReport.flow.historyCoverage && extendedReport.flow.historyCoverage.total > 0 && extendedReport.flow.historyCoverage.loaded === 0 ? (
             <Card className="workload-page__card">

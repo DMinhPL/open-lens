@@ -89,6 +89,8 @@ export default function PmPage() {
     isComplete,
     isLoading,
     error,
+    lastUpdated,
+    refresh,
   } = usePmReportStream(hasValidProject ? { projectId, range: dateRange } : null);
   const projectName = projects.find((candidate) => candidate.id === projectId)?.name ?? "Selected project";
   const loading = !report && isLoading;
@@ -111,11 +113,11 @@ export default function PmPage() {
     );
   }
 
-  if (error && !report) return <StreamStatus pageClassName="pm-page__status" errorClassName="pm-page__" report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} initialErrorLabel="Failed to load data" />;
+  if (error && !report) return <StreamStatus pageClassName="pm-page__status" errorClassName="pm-page__" report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} lastUpdated={lastUpdated} refresh={refresh} initialErrorLabel="Failed to load data" />;
 
   return (
     <div className="pm-page relative flex flex-col gap-6" aria-busy={loading || streaming}>
-      <StreamStatus pageClassName="pm-page__status" rangeLabel={rangeLabel} report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} updatingLabel="Updating project report" />
+      <StreamStatus pageClassName="pm-page__status" rangeLabel={rangeLabel} report={report} receivedCount={receivedCount} totalCount={totalCount} isComplete={isComplete} isLoading={isLoading} error={error} lastUpdated={lastUpdated} refresh={refresh} updatingLabel="Updating project report" />
 
       <section className="pm-page__overview grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Project overview">
         {loading ? (

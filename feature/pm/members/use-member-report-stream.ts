@@ -1,12 +1,25 @@
 "use client";
-import { useSseStream } from "@/core/streaming/use-sse-stream";
+
 import type { DateRange, MemberReport } from "@/core/domain/types";
-export interface MemberReportStreamQuery { projectId: number; member: string; range: DateRange; }
-export interface MemberReportStreamState { report: MemberReport | null; receivedCount: number; totalCount: number; isComplete: boolean; isLoading: boolean; error: string | null; }
-/** PM Member wrapper around the generic SSE stream. */
-export function useMemberReportStream(query: MemberReportStreamQuery | null): MemberReportStreamState {
-  const url = query ? `/api/openproject/member-report-stream?projectId=${query.projectId}&member=${encodeURIComponent(query.member)}&from=${query.range.from}&to=${query.range.to}` : null;
-  const { data, ...progress } = useSseStream<MemberReport>(url);
-  return { report: data, ...progress };
+import { defineReportStream } from "@/core/streaming/report-stream";
+import { useReportStream, type ReportStreamState } from "@/core/streaming/use-report-stream";
+
+export interface MemberReportStreamQuery {
+  projectId: number;
+  member: string;
+  range: DateRange;
 }
 
+export type MemberReportStreamState = ReportStreamState<MemberReport>;
+
+/** Member detail report, streamed by `GET /api/openproject/member-report-stream`. */
+export const memberReportStream = defineReportStream<MemberReport, MemberReportStreamQuery>({
+  path: "/api/openproject/member-report-stream",
+  params: ({ projectId, member, range }) => ({ projectId, member, from: range.from, to: range.to }),
+  freshForSeconds: 300,
+});
+
+/** Pass `null` to skip; see `useReportStream` for caching and refresh behaviour. */
+export function useMemberReportStream(query: MemberReportStreamQuery | null): MemberReportStreamState {
+  return useReportStream(memberReportStream, query);
+}

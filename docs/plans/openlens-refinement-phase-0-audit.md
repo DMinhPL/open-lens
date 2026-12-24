@@ -329,7 +329,7 @@ Knowns: `hoh2n3` and `w6lgpp` are done; `hq2d1g` is in review (browser check pen
 
 **Not changed:**
 - P6 (drill-down from cards) would be new functionality.
-- Delivery's completion window uses UTC day bounds (`delivery-report.ts`, `completion`) rather than local days. This was noted but not changed, because it is a business-rule change.
+- Delivery's completion window used UTC day bounds (`delivery-report.ts`, `completion`). The owner approved fixing it after Phase 5: it now uses `isWithinDateRange` (local days). A regression case was added to `check-delivery-report.ts`. Live 22 Sep–22 Dec is unchanged: 200 items, baseline 12/85, proxy 32/74, the same ticket IDs.
 
 **Tests and checks:**
 - New `scripts/check-refinement-phase5.ts` locks the GLOSSARY wording to `resolveCompletionDate`.

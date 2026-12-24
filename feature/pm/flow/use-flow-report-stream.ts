@@ -1,13 +1,25 @@
 "use client";
-import type { DateRange } from "@/core/domain/types";
+
 import type { FlowReport } from "@/core/domain/flow-report";
-import { useSseStream } from "@/core/streaming/use-sse-stream";
-export interface FlowReportStreamQuery { projectId: number; range: DateRange; }
-export interface FlowReportStreamState { report: FlowReport | null; receivedCount: number; totalCount: number; isComplete: boolean; isLoading: boolean; error: string | null; }
-/** PM Flow wrapper around the generic SSE stream. */
-export function useFlowReportStream(query: FlowReportStreamQuery | null): FlowReportStreamState {
-  const url = query ? `/api/openproject/flow-report-stream?projectId=${query.projectId}&from=${query.range.from}&to=${query.range.to}` : null;
-  const { data, ...progress } = useSseStream<FlowReport>(url);
-  return { report: data, ...progress };
+import type { DateRange } from "@/core/domain/types";
+import { defineReportStream } from "@/core/streaming/report-stream";
+import { useReportStream, type ReportStreamState } from "@/core/streaming/use-report-stream";
+
+export interface FlowReportStreamQuery {
+  projectId: number;
+  range: DateRange;
 }
 
+export type FlowReportStreamState = ReportStreamState<FlowReport>;
+
+/** Flow Analytics report, streamed by `GET /api/openproject/flow-report-stream`. */
+export const flowReportStream = defineReportStream<FlowReport, FlowReportStreamQuery>({
+  path: "/api/openproject/flow-report-stream",
+  params: ({ projectId, range }) => ({ projectId, from: range.from, to: range.to }),
+  freshForSeconds: 300,
+});
+
+/** Pass `null` to skip; see `useReportStream` for caching and refresh behaviour. */
+export function useFlowReportStream(query: FlowReportStreamQuery | null): FlowReportStreamState {
+  return useReportStream(flowReportStream, query);
+}

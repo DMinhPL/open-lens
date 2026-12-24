@@ -14,7 +14,8 @@ export async function GET(request: Request) {
   return createSseResponse<StreamFrame<{ workload: ExtendedWorkloadReport; flow: FlowReport; legacyWorkloadTotal: number }>>(request, async ({ send, signal }) => {
     const statuses = await getStatuses(); const range = getAllTimeRange(); const accumulated: WorkPackage[] = []; let history: StatusHistoryById = new Map(); let coverage: FlowHistoryCoverage | undefined; const shouldEmit = createThrottle(300);
     const build = () => { const flow = computeFlowReport(accumulated, range as DateRange, history, coverage); return { workload: computeWorkloadExtensions(accumulated, statuses, flow), flow, legacyWorkloadTotal: computeOpenTaskBugWorkload(accumulated, "assignee", [], statuses).reduce((sum, entry) => sum + entry.taskCount + entry.bugCount, 0) }; };
-    await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) send({ data: build(), receivedCount, totalCount, done: false }); }, signal);
+    let latestReport: ReturnType<typeof build> | undefined;
+    await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); } }, signal);
     const historyItems = accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug");
     const historyController = new AbortController();
     const abortHistory = () => historyController.abort(signal.reason);
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     let result: Awaited<ReturnType<typeof getStatusHistoryForWorkPackages>>;
     try {
       result = await Promise.race([
-        getStatusHistoryForWorkPackages(historyItems, statuses, historyController.signal, ({ coverage: c }) => { coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false }); }),
+        getStatusHistoryForWorkPackages(historyItems, statuses, historyController.signal, ({ coverage: c }) => { coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted && shouldEmit()) send({ data: latestReport ?? build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: false }); }),
         new Promise<never>((_, reject) => { rejectHistoryTimeout = setTimeout(() => reject(new Error("Workload history timed out")), 120_000); }),
       ]);
     } finally {
@@ -32,6 +33,6 @@ export async function GET(request: Request) {
       if (rejectHistoryTimeout) clearTimeout(rejectHistoryTimeout);
       signal.removeEventListener("abort", abortHistory);
     }
-    const c = result.coverage; history = result.history; coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : c.loaded >= c.total ? "complete" : "partial" }; if (!signal.aborted) send({ data: build(), receivedCount: accumulated.length, totalCount: accumulated.length, done: true });
+    const c = result.coverage; history = result.history; coverage = { ...c, complete: Math.max(0, c.loaded - c.empty), unsupported: 0, partial: Math.max(0, c.total - c.loaded - c.failed - c.denied - c.aborted), terminal: c.failed + c.denied > 0 ? "partial" : "complete" }; if (!signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true }); }
   });
 }

@@ -9,13 +9,18 @@ import { useMode } from "@/core/mode-context";
 import { useSidebar } from "@/core/sidebar-context";
 import { gsap, MOTION_REDUCED, useGSAP } from "@/core/motion/gsap";
 import {
+  REST_LEAN,
+  RESTING_POSE,
   SidebarWinch,
-  WINCH_BODY_ORIGIN,
   WINCH_PULLEY_ORIGIN,
-  handPoint,
+  WORKING_POSE,
+  drawWinch,
+  isAtWork,
+  mouthPoint,
   pulleyTurn,
   type WinchPose,
 } from "@/components/layout/sidebar-winch";
+import { addBackToWork, type WinchEffects } from "@/components/layout/winch-motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   LayoutDashboard,
@@ -33,6 +38,20 @@ import {
   Cog,
   ChevronsLeft,
 } from "lucide-react";
+
+/** The winch's effect elements, as selectors resolved inside the sidebar's GSAP scope. */
+const WINCH_EFFECTS: WinchEffects = {
+  alert: ".sidebar-winch__alert",
+  hat: ".sidebar-winch__hat",
+  smoke: ".sidebar-winch__smoke",
+  dust: ".sidebar-winch__dust",
+  droppedCigarette: ".sidebar-winch__dropped-cigarette",
+  droppedCigarettePaper: ".sidebar-winch__dropped-cigarette-paper",
+  droppedCigaretteEmber: ".sidebar-winch__dropped-cigarette-ember",
+};
+
+/** Home page: the header plate links here, and the winch worker takes a break while it is open. */
+const DEFAULT_ROUTE = "/dashboard";
 
 const MEMBER_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -97,8 +116,12 @@ export function Sidebar() {
   const sidebarRef = useRef<HTMLElement>(null);
   /** Carriage y the last animation ended on; null until the first placement. */
   const carriageY = useRef<number | null>(null);
-  const winchPose = useRef<WinchPose>({ lean: 0, reach: 0 });
+  const winchPose = useRef<WinchPose>({ ...WORKING_POSE });
   const winchTimeline = useRef<gsap.core.Timeline | null>(null);
+  /** Breathing and snoring loop that runs while the worker rests on the default route. */
+  const winchIdle = useRef<gsap.core.Timeline | null>(null);
+  const resting =
+    pathname === DEFAULT_ROUTE || pathname.startsWith(`${DEFAULT_ROUTE}/`);
 
   /** Where the carriage should sit for the active key, or null when no key is active. */
   const measureCarriage = () => {
@@ -112,110 +135,167 @@ export function Sidebar() {
       : null;
   };
 
-  /** Draws the worker in the current pose: lean the body, slide the arms, keep the cable in their hands. */
+  /** Draws the worker in the current pose (see `drawWinch`). */
   const renderWinchPose = () => {
+    const root = sidebarRef.current;
+    if (root) drawWinch(root, winchPose.current);
+  };
+
+  /**
+   * Smoke break loop while seated: raise the cigarette, take a drag (the ember glows), lower it,
+   * then breathe the smoke out in a few puffs that drift up and fade. Slow breaths throughout.
+   */
+  const startWinchIdle = () => {
     const root = sidebarRef.current;
     if (!root) return;
     const pose = winchPose.current;
-    gsap.set(root.querySelector(".sidebar-winch__body"), {
-      rotation: pose.lean,
-      svgOrigin: WINCH_BODY_ORIGIN,
+    const mouth = mouthPoint(RESTING_POSE);
+    const idle = gsap.timeline({ repeat: -1, repeatDelay: 1.2, onUpdate: renderWinchPose });
+    idle
+      .to(pose, { lean: REST_LEAN + 1.2, duration: 2.1, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0)
+      .to(pose, { puff: 1, duration: 0.6, ease: "power2.inOut" }, 0.2)
+      .to(pose, { puff: 0, duration: 0.7, ease: "power2.inOut" }, 1.6);
+    root.querySelectorAll(".sidebar-winch__smoke").forEach((smoke, index) => {
+      const at = 2 + index * 0.3;
+      smoke.setAttribute("cx", mouth.x.toFixed(2));
+      smoke.setAttribute("cy", mouth.y.toFixed(2));
+      idle
+        .set(smoke, { x: 0, y: 0, scale: 0.6, autoAlpha: 0, transformOrigin: "50% 50%" }, at)
+        .to(smoke, { x: -2 + index * 1.5, y: -9, scale: 2.4, duration: 2.2, ease: "sine.out" }, at)
+        .to(smoke, { autoAlpha: 1, duration: 0.3, ease: "power1.out" }, at)
+        .to(smoke, { autoAlpha: 0, duration: 1.4, ease: "power1.in" }, at + 0.8);
     });
-    gsap.set(root.querySelectorAll(".sidebar-winch__arms"), { x: pose.reach });
-    const hands = handPoint(pose);
-    root
-      .querySelector(".sidebar-winch__cable-haul")
-      ?.setAttribute("x2", hands.x.toFixed(2));
-    root
-      .querySelector(".sidebar-winch__cable-haul")
-      ?.setAttribute("y2", hands.y.toFixed(2));
+    winchIdle.current = idle;
   };
 
   // Switching tabs moves the carriage, and the worker at the winch does the moving: going up they lean
   // back and haul hand over hand; going down they lean in and pay the cable out. The pulley turns with
-  // the cable, then the worker settles. First placement and reduced motion just place everything.
+  // the cable, then the worker settles. On the default route they then drop the cable, sit on the
+  // crate and smoke; leaving it ends the break, and they get up and grab the cable before hauling.
+  // First placement and reduced motion just place everything in its final pose.
   useGSAP(
     () => {
       winchTimeline.current?.kill();
+      winchIdle.current?.kill();
+      winchIdle.current = null;
+      // A cut-short break-over sequence can leave these mid-flight.
+      gsap.set([".sidebar-winch__alert", ".sidebar-winch__dropped-cigarette", ".sidebar-winch__dust"], { autoAlpha: 0 });
+      gsap.set(".sidebar-winch__hat", { y: 0 });
+
+      const pose = winchPose.current;
+      const wasResting = !isAtWork(pose);
       const target = measureCarriage();
+      const from = carriageY.current;
+      carriageY.current = target?.y ?? null;
+
       if (!target) {
         gsap.set(".sidebar__rail-carriage", { autoAlpha: 0 });
         gsap.set(".sidebar__cable", { height: 0 });
-        carriageY.current = null;
-        return;
       }
-      const from = carriageY.current;
-      carriageY.current = target.y;
-      const distance = from === null ? 0 : Math.abs(target.y - from);
-      if (distance === 0 || window.matchMedia(MOTION_REDUCED).matches) {
-        gsap.set(".sidebar__rail-carriage", target);
-        gsap.set(".sidebar__cable", { height: target.y });
-        winchPose.current = { lean: 0, reach: 0 };
+
+      if (
+        (target && from === null) ||
+        window.matchMedia(MOTION_REDUCED).matches
+      ) {
+        if (target) {
+          gsap.set(".sidebar__rail-carriage", target);
+          gsap.set(".sidebar__cable", { height: target.y });
+        }
+        Object.assign(pose, resting ? RESTING_POSE : WORKING_POSE);
+        gsap.set(".sidebar-winch__smoke", { autoAlpha: 0 });
         renderWinchPose();
+        if (resting && !window.matchMedia(MOTION_REDUCED).matches) startWinchIdle();
         return;
       }
 
-      const hauling = target.y < (from ?? 0);
-      const travel = 0.45 + Math.min(distance, 320) / 640;
-      const carriageEase = hauling ? "power2.inOut" : "back.out(1.3)";
-      const pose = winchPose.current;
+      const distance = target && from !== null ? Math.abs(target.y - from) : 0;
+      if (target && distance === 0) gsap.set(".sidebar__rail-carriage", target);
+      if (distance === 0 && resting && pose.rest === 1 && pose.cigarette === 1) {
+        // Still on the default route (e.g. a mode switch): keep smoking.
+        startWinchIdle();
+        return;
+      }
+
       const timeline = gsap.timeline({ onUpdate: renderWinchPose });
-      timeline
-        // Brace: grab the cable.
-        .to(pose, {
-          lean: hauling ? 12 : -7,
-          reach: hauling ? 1.5 : -3,
-          duration: 0.18,
-          ease: "power2.out",
-        })
-        .addLabel("move")
-        .to(
-          ".sidebar__rail-carriage",
-          { ...target, duration: travel, ease: carriageEase },
-          "move",
-        )
-        .to(
-          ".sidebar__cable",
-          { height: target.y, duration: travel, ease: carriageEase },
-          "move",
-        )
-        .to(
-          ".sidebar-winch__pulley",
-          {
-            rotation: `${hauling ? "+" : "-"}=${pulleyTurn(distance)}`,
-            svgOrigin: WINCH_PULLEY_ORIGIN,
-            duration: travel,
-            ease: carriageEase,
-          },
-          "move",
-        )
-        // Hand over hand while the cable runs.
-        .to(
-          pose,
-          {
-            reach: hauling ? 4 : -0.5,
-            duration: travel / 4,
-            repeat: 3,
-            yoyo: true,
-            ease: "sine.inOut",
-          },
-          "move",
-        )
-        .to(
-          ".sidebar__cog",
-          { rotation: "+=60", duration: travel, ease: "back.out(2)" },
-          "move",
-        )
-        // Let go and straighten up.
-        .to(pose, {
-          lean: 0,
-          reach: 0,
-          duration: 0.55,
-          ease: "elastic.out(1, 0.45)",
-        });
+
+      if (wasResting && !resting) {
+        // Break's over: startle, stand up, stamp the cigarette out, pick the cable up, tug (see winch-motion).
+        addBackToWork(timeline, pose, WINCH_EFFECTS);
+      }
+
+      if (target && distance > 0) {
+        const hauling = target.y < (from ?? 0);
+        const travel = 0.45 + Math.min(distance, 320) / 640;
+        const carriageEase = hauling ? "power2.inOut" : "back.out(1.3)";
+        timeline
+          // Brace: grab the cable.
+          .to(pose, {
+            lean: hauling ? 12 : -7,
+            reach: hauling ? 1.5 : -3,
+            duration: 0.18,
+            ease: "power2.out",
+          })
+          .addLabel("move")
+          .to(
+            ".sidebar__rail-carriage",
+            { ...target, duration: travel, ease: carriageEase },
+            "move",
+          )
+          .to(
+            ".sidebar__cable",
+            { height: target.y, duration: travel, ease: carriageEase },
+            "move",
+          )
+          .to(
+            ".sidebar-winch__pulley",
+            {
+              rotation: `${hauling ? "+" : "-"}=${pulleyTurn(distance)}`,
+              svgOrigin: WINCH_PULLEY_ORIGIN,
+              duration: travel,
+              ease: carriageEase,
+            },
+            "move",
+          )
+          // Hand over hand while the cable runs.
+          .to(
+            pose,
+            {
+              reach: hauling ? 4 : -0.5,
+              duration: travel / 4,
+              repeat: 3,
+              yoyo: true,
+              ease: "sine.inOut",
+            },
+            "move",
+          )
+          .to(
+            ".sidebar__cog",
+            { rotation: "+=60", duration: travel, ease: "back.out(2)" },
+            "move",
+          )
+          // Let go and straighten up.
+          .to(pose, {
+            lean: 0,
+            reach: 0,
+            duration: 0.55,
+            ease: "elastic.out(1, 0.45)",
+          });
+      }
+
+      if (resting) {
+        // Job done: let go of the cable, sit down on the crate and settle back, then light up.
+        timeline
+          .to(pose, { grip: 0, reach: 0, duration: 0.35, ease: "power2.in" }, "+=0.15")
+          .to(pose, { rest: 1, duration: 0.75, ease: "power2.inOut" }, ">-0.05")
+          .to(pose, { lean: REST_LEAN, duration: 0.6, ease: "sine.out" }, "<0.3")
+          .to(pose, { cigarette: 1, puff: 0.7, duration: 0.45, ease: "power2.out" })
+          .to(pose, { puff: 0, duration: 0.5, ease: "power2.inOut" })
+          .call(startWinchIdle);
+      }
+
       winchTimeline.current = timeline;
     },
-    { scope: sidebarRef, dependencies: [activeHref, mode] },
+    { scope: sidebarRef, dependencies: [activeHref, mode, resting] },
   );
 
   // Keys move when the panel reflows (resize, late font load, the user plate appearing): re-seat the carriage.
@@ -278,25 +358,35 @@ export function Sidebar() {
               aria-hidden
             />
           </span>
-          <span
-            className={cn(
-              "sidebar__brand flex min-w-0 flex-col leading-tight",
-              collapsed && "md:sr-only",
-            )}
+          {/* The link's ::after stretches over the whole plate, so clicking anywhere on it goes home. */}
+          <Link
+            href={DEFAULT_ROUTE}
+            onClick={close}
+            aria-label="OpenLens: go to dashboard"
+            title={collapsed ? "Dashboard" : undefined}
+            className="sidebar__brand-link min-w-0 outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
           >
-            <span className="sidebar__brand-name font-semibold">OpenLens</span>
+            {/* sr-only goes on the text, not the link: clipping the link would clip its ::after too. */}
             <span
-              aria-hidden
-              className="sidebar__brand-serial font-mono text-[9px] uppercase tracking-[0.2em] text-sidebar-foreground/50"
+              className={cn(
+                "sidebar__brand flex min-w-0 flex-col leading-tight",
+                collapsed && "md:sr-only",
+              )}
             >
-              MK-II · {mode === "manager" ? "PM unit" : "Member unit"}
+              <span className="sidebar__brand-name font-semibold">OpenLens</span>
+              <span
+                aria-hidden
+                className="sidebar__brand-serial font-mono text-[9px] uppercase tracking-[0.2em] text-sidebar-foreground/50"
+              >
+                MK-II · {mode === "manager" ? "PM unit" : "Member unit"}
+              </span>
             </span>
-          </span>
+          </Link>
           <button
             type="button"
             onClick={close}
             aria-label="Close menu"
-            className="sidebar__close-button ml-auto rounded-md p-1 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden"
+            className="sidebar__close-button relative z-10 ml-auto rounded-md p-1 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden"
           >
             <X className="sidebar__close-icon size-4" />
           </button>

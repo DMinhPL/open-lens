@@ -1,35 +1,352 @@
-"use client";
-import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
-import { useFilters } from "@/core/filters-context";
-import { useFlowReportStream } from "./use-flow-report-stream";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { flowHistoryCoverageLabel } from "@/core/domain/coverage-label";
-import { MemberTicketsDialog, type MemberTicketsSelection } from "@/feature/pm/components/member-tickets-dialog";
-import { StreamStatus } from "@/components/streaming/stream-status";
-const CycleTimeChart = dynamic(() => import("@/feature/dashboard/components/cycle-time-chart").then((module) => module.CycleTimeChart), { ssr: false });
+'use client';
+import dynamic from 'next/dynamic';
+import { useState } from 'react';
+import { useFilters } from '@/core/filters-context';
+import { useFlowReportStream } from './use-flow-report-stream';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { flowHistoryCoverageLabel } from '@/core/domain/coverage-label';
+import {
+  MemberTicketsDialog,
+  type MemberTicketsSelection,
+} from '@/feature/pm/components/member-tickets-dialog';
+import { StreamStatus } from '@/components/streaming/stream-status';
+import { FlowAgingCard } from './flow-aging-card';
+import { FlowSegmentCard } from './flow-segment-card';
+import { FlowBalanceCard, FLOW_SERIES } from './flow-balance-card';
+import { FlowTimeInStatusCard } from './flow-time-in-status-card';
+import { FlowSectionHelp } from './flow-help';
+import { FlowPendingCard } from './flow-pending-card';
+import {
+  TicketCountButton,
+  uniqueTickets,
+  type ShowTickets,
+} from './ticket-count-button';
+import type { MemberTicketRef } from '@/core/domain/types';
+
+/** A KPI number that opens the tickets behind it; "View tickets" makes the action visible. */
+function StatValue({
+  value,
+  tickets,
+  title,
+  context,
+  onShow,
+}: Readonly<{
+  value: number | undefined;
+  tickets: MemberTicketRef[];
+  title: string;
+  context: string;
+  onShow: ShowTickets;
+}>) {
+  if (value === undefined)
+    return (
+      <div className='flow-page__stat-value text-3xl font-semibold'>—</div>
+    );
+  return (
+    <div className='flow-page__stat-value-row flex items-baseline justify-between gap-2'>
+      <TicketCountButton
+        tickets={tickets}
+        onShow={onShow}
+        title={title}
+        context={context}
+        showIcon={false}
+        className='flow-page__stat-value text-3xl font-semibold'
+      >
+        {value}
+      </TicketCountButton>
+      {tickets.length > 0 ? (
+        <button
+          type='button'
+          onClick={() => onShow(title, context, tickets)}
+          className='flow-page__stat-view text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+        >
+          View tickets →
+        </button>
+      ) : null}
+    </div>
+  );
+}
+import type { FlowSegment } from '@/core/domain/flow-report';
+const CycleTimeChart = dynamic(
+  () =>
+    import('@/feature/dashboard/components/cycle-time-chart').then(
+      (module) => module.CycleTimeChart,
+    ),
+  { ssr: false },
+);
 
 export default function FlowPage() {
   const { project, projects, dateRange } = useFilters();
-  const projectId = project === "all" ? null : Number(project);
-  const state = useFlowReportStream(projectId && Number.isSafeInteger(projectId) ? { projectId, range: dateRange } : null);
-  const [selection, setSelection] = useState<MemberTicketsSelection | null>(null);
-  const [stageFilter, setStageFilter] = useState("all");
-  const [sort, setSort] = useState<"stage" | "stageAgeDays" | "itemAgeDays">("stageAgeDays");
+  const projectId = project === 'all' ? null : Number(project);
+  const state = useFlowReportStream(
+    projectId && Number.isSafeInteger(projectId)
+      ? { projectId, range: dateRange }
+      : null,
+  );
+  const [selection, setSelection] = useState<MemberTicketsSelection | null>(
+    null,
+  );
   const report = state.report;
-  const agingRows = useMemo(() => [...(report?.aging ?? [])].filter((row) => stageFilter === "all" || row.stage === stageFilter).sort((a, b) => sort === "stage" ? a.stage.localeCompare(b.stage) : (b[sort] ?? -1) - (a[sort] ?? -1)), [report?.aging, stageFilter, sort]);
-  if (!projectId) return <Card className="flow-page__no-project"><CardContent className="flow-page__no-project-message pt-6 text-sm text-muted-foreground">Select a specific project to view Flow Analytics.</CardContent></Card>;
-  if (state.error && !report) return <StreamStatus pageClassName="flow-page__status" {...state} initialErrorLabel="Unable to load Flow Analytics" />;
-  const coverage = flowHistoryCoverageLabel(report?.historyCoverage, { loading: state.isLoading && !report });
-  const segment = (title: string, items: NonNullable<typeof report>["byStage"]) => <Card className="flow-page__segment-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">{title}</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__segment-list space-y-2">{items.map((item) => <button key={item.key} className="flow-page__segment-item flex w-full justify-between rounded border p-2 text-left text-sm" onClick={() => setSelection({ memberName: item.key, columnLabel: title, tickets: item.tickets })}><span className="flow-page__segment-label">{item.key}</span><span className="flow-page__segment-count font-semibold">{item.count}</span></button>)}</div></CardContent></Card>;
-  return <div className="flow-page flex flex-col gap-6" aria-busy={state.isLoading || (!!report && !state.isComplete && !state.error)}><StreamStatus pageClassName="flow-page__status" {...state} updatingLabel="Updating flow analytics" /><div className="flow-page__header"><h1 className="flow-page__title text-xl font-semibold">Flow Analytics</h1><p className="flow-page__subtitle text-sm text-muted-foreground">{projects.find((p) => p.id === projectId)?.name ?? "Selected project"}</p></div><p className="flow-page__coverage text-xs text-muted-foreground">{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p>
-    <section className="flow-page__kpi-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><Card className="flow-page__stat-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__stat-label text-sm">Current WIP</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__stat-value text-3xl font-semibold">{report?.currentWip ?? "—"}</div><p className="flow-page__stat-note text-xs text-muted-foreground">Task/Bug unfinished</p></CardContent></Card><Card className="flow-page__stat-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__stat-label text-sm">Start not observed</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__stat-value text-3xl font-semibold">{report?.startNotObserved ?? "—"}</div><p className="flow-page__stat-note text-xs text-muted-foreground">Excluded from aging rows</p></CardContent></Card><Card className="flow-page__stat-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__stat-label text-sm">User stories</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__stat-value text-3xl font-semibold">{report?.userStoriesNotCovered ?? "—"}</div></CardContent></Card></section>
-    <section className="flow-page__segments grid gap-4 lg:grid-cols-2">{segment("By current stage", report?.byStage ?? [])}{segment("By current assignee", report?.byAssignee ?? [])}</section>
-    <Card className="flow-page__aging-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">Aging (as of {report?.asOf ? new Date(report.asOf).toLocaleDateString() : "—"})</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__toolbar mb-3 flex gap-2"><select className="flow-page__stage-filter" value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">All stages</option>{["backlog", "pending", "inProgress", "qc"].map((stage) => <option key={stage}>{stage}</option>)}</select><select className="flow-page__sort-select" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="stageAgeDays">Stage age</option><option value="itemAgeDays">Item age</option><option value="stage">Stage</option></select></div><div className="flow-page__table-wrapper overflow-auto"><table className="flow-page__table flow-page__aging-table w-full text-left text-sm"><thead><tr><th>Ticket</th><th>Stage</th><th>Stage age</th><th>Item age</th><th>Assignee</th><th>Flag</th></tr></thead><tbody>{agingRows.map((row) => <tr key={row.id} className="flow-page__row"><td>{row.id} {row.subject}</td><td>{row.stage}</td><td>{row.stageAgeDays ?? "unknown"}</td><td>{row.itemAgeDays ?? "unknown"}</td><td>{row.assignee}</td><td>{row.agingFlag}</td></tr>)}</tbody></table></div><p className="flow-page__footnote mt-2 text-xs text-muted-foreground">Aging rows + start-not-observed reconcile to WIP.</p></CardContent></Card>
-    <Card className="flow-page__weekly-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">Weekly inflow, outflow, reopened and cancelled</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__week-list grid gap-3">{(report?.weekly ?? []).map((bucket) => <div key={bucket.date} className="flow-page__week rounded border p-3"><p className="flow-page__week-label mb-2 text-xs font-medium">{bucket.label}</p><div className="flow-page__week-series grid grid-cols-4 gap-2 text-xs">{(["inflow", "outflow", "reopened", "cancelled"] as const).map((kind) => <button key={kind} className="flow-page__series-button rounded bg-muted p-2 text-left hover:bg-muted/70" onClick={() => setSelection({ memberName: bucket.label, columnLabel: kind, tickets: bucket.tickets[kind] })}><span className="flow-page__series-label block capitalize">{kind}</span><span className="flow-page__series-value text-lg font-semibold">{bucket[kind]}</span>{kind === "reopened" ? <span className="flow-page__series-events block text-muted-foreground">{bucket.reopenedEvents} events</span> : null}</button>)}</div></div>)}</div><p className="flow-page__footnote mt-3 text-xs text-muted-foreground">Outflow is resolved completion; all series remain separate. Click a bar to inspect exact tickets.</p></CardContent></Card>
-    <Card className="flow-page__net-movement-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">Net backlog movement</CardTitle></CardHeader><CardContent className="flow-page__card-content"><p className="flow-page__card-note mb-3 text-xs text-muted-foreground">Unfinished CFD bands: Backlog + Pending + In Progress + QC + unknown. Selected range net: {report?.netMovementRange.netMovement ?? "—"} ({report?.netMovementRange.unfinishedStart ?? "—"} → {report?.netMovementRange.unfinishedEnd ?? "—"}).</p><div className="flow-page__table-wrapper overflow-auto"><table className="flow-page__table flow-page__net-movement-table w-full text-left text-sm"><thead><tr><th>Week</th><th>Start</th><th>End</th><th>Net</th><th>Reconciliation</th><th>Difference</th></tr></thead><tbody>{(report?.netMovement ?? []).map((point) => <tr key={point.date} className="flow-page__row"><td>{point.label}</td><td>{point.unfinishedStart}</td><td>{point.unfinishedEnd}</td><td>{point.netMovement}</td><td>{point.reconciliation}</td><td>{point.reconciliationDifference}{point.dataQualityWarning ? <span className="flow-page__warning-icon ml-2 text-amber-600" title={point.dataQualityWarning}>⚠</span> : null}</td></tr>)}</tbody></table></div><div className="flow-page__trend-chart mt-4 h-24" aria-label="Net backlog movement trend chart"><svg viewBox="0 0 600 100" className="flow-page__trend-svg h-full w-full" role="img"><polyline fill="none" stroke="currentColor" strokeWidth="2" points={(report?.netMovement ?? []).map((point, index, all) => `${all.length <= 1 ? 300 : (index * 580) / (all.length - 1) + 10},${50 - Math.max(-45, Math.min(45, point.netMovement * 8))}`).join(" ")} /></svg></div></CardContent></Card>
-    <section className="flow-page__cycle-time" aria-label="Cycle time distribution"><CycleTimeChart title="Task & Bug cycle time" data={report?.cycleTime ?? []} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} coverage={coverage} /></section>
-    <Card className="flow-page__time-in-status-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">Time in status</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__table-wrapper overflow-auto"><table className="flow-page__table flow-page__time-in-status-table w-full text-left text-sm"><thead><tr><th>Stage</th><th>Type</th><th>Median</th><th>P85</th><th>n</th></tr></thead><tbody>{(report?.timeInStatus ?? []).map((row) => <tr key={`${row.type}-${row.stage}`} className="flow-page__row"><td>{row.stage}</td><td>{row.type}</td><td>{row.medianDays ?? "—"}</td><td>{row.p85Days ?? "—"}</td><td>{row.n}</td></tr>)}</tbody></table></div></CardContent></Card>
-    <Card className="flow-page__pending-card"><CardHeader className="flow-page__card-header"><CardTitle className="flow-page__card-title text-sm">Time in Pending — not a blocker signal</CardTitle></CardHeader><CardContent className="flow-page__card-content"><div className="flow-page__table-wrapper overflow-auto"><table className="flow-page__table flow-page__pending-summary-table w-full text-left text-sm"><thead><tr><th>Type</th><th>Median</th><th>P85</th><th>n</th><th>Confidence</th></tr></thead><tbody>{(report?.pendingSummary ?? []).map((row) => <tr key={row.type} className="flow-page__row"><td>{row.type}</td><td>{row.medianDays ?? "—"}</td><td>{row.p85Days ?? "—"}</td><td>{row.n}</td><td>{row.lowConfidence ? "Low" : "Normal"}</td></tr>)}</tbody></table><table className="flow-page__table flow-page__pending-durations-table mt-4 w-full text-left text-sm"><thead><tr><th>Ticket</th><th>Type</th><th>Pending days</th></tr></thead><tbody>{(report?.pendingDurations ?? []).map((row) => <tr key={row.ticket.id} className="flow-page__row"><td>{row.ticket.id} {row.ticket.subject}</td><td>{row.type}</td><td>{row.pendingDays}</td></tr>)}</tbody></table></div><p className="flow-page__footnote mt-2 text-xs text-muted-foreground">Residence only; no blocker inference is made from Pending time.</p></CardContent></Card>
-    <MemberTicketsDialog selection={selection} onClose={() => setSelection(null)} description="Tickets counted in the selected flow bar." /></div>;
+  if (!projectId)
+    return (
+      <Card className='flow-page__no-project'>
+        <CardContent className='flow-page__no-project-message pt-6 text-sm text-muted-foreground'>
+          Select a specific project to view Flow Analytics.
+        </CardContent>
+      </Card>
+    );
+  if (state.error && !report)
+    return (
+      <StreamStatus
+        pageClassName='flow-page__status'
+        {...state}
+        initialErrorLabel='Unable to load Flow Analytics'
+      />
+    );
+  const coverage = flowHistoryCoverageLabel(report?.historyCoverage, {
+    loading: state.isLoading && !report,
+  });
+  const selectSegment =
+    (columnLabel: string) => (segment: FlowSegment, label: string) =>
+      setSelection({ memberName: label, columnLabel, tickets: segment.tickets });
+  const showTickets: ShowTickets = (title, context, tickets, eventLabel) =>
+    setSelection({ memberName: title, columnLabel: context, tickets, eventLabel });
+  // Current WIP = Aging rows + Start not observed (see computeFlowReport).
+  const wipTickets = uniqueTickets([
+    report?.aging ?? [],
+    report?.startNotObservedTickets ?? [],
+  ]);
+  return (
+    <div
+      className='flow-page flex flex-col gap-6'
+      aria-busy={
+        state.isLoading || (!!report && !state.isComplete && !state.error)
+      }
+    >
+      <StreamStatus
+        pageClassName='flow-page__status'
+        {...state}
+        updatingLabel='Updating flow analytics'
+      />
+      <div className='flow-page__header'>
+        <h1 className='flow-page__title text-xl font-semibold'>
+          Flow Analytics
+        </h1>
+        <p className='flow-page__subtitle text-sm text-muted-foreground'>
+          {projects.find((p) => p.id === projectId)?.name ?? 'Selected project'}
+        </p>
+      </div>
+      <p className='flow-page__coverage text-xs text-muted-foreground'>
+        {coverage.label}
+        {coverage.detail ? ` (${coverage.detail})` : ''}
+      </p>
+      <section className='flow-page__kpi-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+        <Card className='flow-page__stat-card'>
+          <CardHeader className='flow-page__card-header'>
+            <CardTitle className='flow-page__stat-label text-sm'>
+              Current WIP
+            </CardTitle>
+            <CardAction>
+              <FlowSectionHelp topic='currentWip' />
+            </CardAction>
+          </CardHeader>
+          <CardContent className='flow-page__card-content'>
+            <StatValue
+              value={report?.currentWip}
+              tickets={wipTickets}
+              title='Current WIP'
+              context='Started, unfinished Task/Bug'
+              onShow={showTickets}
+            />
+            <p className='flow-page__stat-note text-xs text-muted-foreground'>
+              Task/Bug unfinished
+            </p>
+          </CardContent>
+        </Card>
+        <Card className='flow-page__stat-card'>
+          <CardHeader className='flow-page__card-header'>
+            <CardTitle className='flow-page__stat-label text-sm'>
+              Start not observed
+            </CardTitle>
+            <CardAction>
+              <FlowSectionHelp topic='startNotObserved' />
+            </CardAction>
+          </CardHeader>
+          <CardContent className='flow-page__card-content'>
+            <StatValue
+              value={report?.startNotObserved}
+              tickets={report?.startNotObservedTickets ?? []}
+              title='Start not observed'
+              context='In progress with no observed start'
+              onShow={showTickets}
+            />
+            <p className='flow-page__stat-note text-xs text-muted-foreground'>
+              Excluded from aging rows
+            </p>
+          </CardContent>
+        </Card>
+        <Card className='flow-page__stat-card'>
+          <CardHeader className='flow-page__card-header'>
+            <CardTitle className='flow-page__stat-label text-sm'>
+              User stories
+            </CardTitle>
+            <CardAction>
+              <FlowSectionHelp topic='userStories' />
+            </CardAction>
+          </CardHeader>
+          <CardContent className='flow-page__card-content'>
+            <StatValue
+              value={report?.userStoriesNotCovered}
+              tickets={report?.userStoryTickets ?? []}
+              title='User stories'
+              context='Not covered by flow metrics'
+              onShow={showTickets}
+            />
+            <p className='flow-page__stat-note text-xs text-muted-foreground'>
+              Not in flow metrics
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+      <section className='flow-page__segments grid gap-4 lg:grid-cols-2'>
+        <FlowSegmentCard
+          title='By current stage'
+          description='Unfinished Task/Bug by workflow stage. Select a stage to see its tickets.'
+          variant='stage'
+          segments={report?.byStage ?? []}
+          onSelect={selectSegment('By current stage')}
+          onShowTickets={showTickets}
+        />
+        <FlowSegmentCard
+          title='By current assignee'
+          description='Unfinished Task/Bug by who holds it now. Select a person to see their tickets.'
+          variant='assignee'
+          segments={report?.byAssignee ?? []}
+          onSelect={selectSegment('By current assignee')}
+          onShowTickets={showTickets}
+        />
+      </section>
+      <FlowAgingCard rows={report?.aging ?? []} asOf={report?.asOf} />
+      <FlowBalanceCard
+        onShowTickets={showTickets}
+        weeks={report?.weekly ?? []}
+        onSelect={(bucket, kind) =>
+          setSelection({
+            memberName: `Week of ${bucket.label}`,
+            columnLabel: FLOW_SERIES[kind].label,
+            tickets: bucket.tickets[kind],
+            eventLabel: FLOW_SERIES[kind].eventLabel,
+          })
+        }
+      />
+      {/* <Card className='flow-page__net-movement-card'>
+        <CardHeader className='flow-page__card-header'>
+          <CardTitle className='flow-page__card-title text-sm'>
+            Net backlog movement
+          </CardTitle>
+          <CardAction>
+            <FlowSectionHelp topic='netMovement' />
+          </CardAction>
+        </CardHeader>
+        <CardContent className='flow-page__card-content'>
+          <p className='flow-page__card-note mb-3 text-xs text-muted-foreground'>
+            Unfinished CFD bands: Backlog + Pending + In Progress + QC +
+            unknown. Selected range net:{' '}
+            {report?.netMovementRange.netMovement ?? '—'} (
+            {report?.netMovementRange.unfinishedStart ?? '—'} →{' '}
+            {report?.netMovementRange.unfinishedEnd ?? '—'}).
+          </p>
+          <div className='flow-page__table-wrapper overflow-auto'>
+            <table className='flow-page__table flow-page__net-movement-table w-full text-left text-sm'>
+              <thead>
+                <tr>
+                  <th>Week</th>
+                  <th>Start</th>
+                  <th>End</th>
+                  <th>Net</th>
+                  <th>Reconciliation</th>
+                  <th>Difference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(report?.netMovement ?? []).map((point) => (
+                  <tr key={point.date} className='flow-page__row'>
+                    <td>{point.label}</td>
+                    <td>{point.unfinishedStart}</td>
+                    <td>{point.unfinishedEnd}</td>
+                    <td>{point.netMovement}</td>
+                    <td>{point.reconciliation}</td>
+                    <td>
+                      {point.reconciliationDifference}
+                      {point.dataQualityWarning ? (
+                        <span
+                          className='flow-page__warning-icon ml-2 text-amber-600'
+                          title={point.dataQualityWarning}
+                        >
+                          ⚠
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div
+            className='flow-page__trend-chart mt-4 h-24'
+            aria-label='Net backlog movement trend chart'
+          >
+            <svg
+              viewBox='0 0 600 100'
+              className='flow-page__trend-svg h-full w-full'
+              role='img'
+            >
+              <polyline
+                fill='none'
+                stroke='currentColor'
+                strokeWidth='2'
+                points={(report?.netMovement ?? [])
+                  .map(
+                    (point, index, all) =>
+                      `${all.length <= 1 ? 300 : (index * 580) / (all.length - 1) + 10},${50 - Math.max(-45, Math.min(45, point.netMovement * 8))}`,
+                  )
+                  .join(' ')}
+              />
+            </svg>
+          </div>
+        </CardContent>
+      </Card> */}
+      <section
+        className='flow-page__cycle-time'
+        aria-label='Cycle time distribution'
+      >
+        <CycleTimeChart
+          title='Task & Bug cycle time'
+          data={report?.cycleTime ?? []}
+          metric='cycle'
+          excludedCount={report?.cycleTimeExcludedCount ?? 0}
+          coverage={coverage}
+        />
+      </section>
+      <FlowTimeInStatusCard
+        rows={report?.timeInStatus ?? []}
+        onShowTickets={showTickets}
+      />
+      <FlowPendingCard
+        summary={report?.pendingSummary ?? []}
+        durations={report?.pendingDurations ?? []}
+        onShowTickets={showTickets}
+      />
+      <MemberTicketsDialog
+        selection={selection}
+        onClose={() => setSelection(null)}
+        description='Tickets behind the selected number or bar. Select a ticket number or subject to open it in OpenProject.'
+      />
+    </div>
+  );
 }

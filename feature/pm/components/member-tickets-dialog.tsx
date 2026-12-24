@@ -10,7 +10,16 @@ export interface MemberTicketsSelection {
   memberName: string;
   columnLabel: string;
   tickets: MemberTicketRef[];
+  /** Heading for an extra date column read from each ticket's `eventAt`, e.g. "Created". Omit for no column. */
+  eventLabel?: string;
 }
+
+const EVENT_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
 
 /** Dialog contents for a clicked workload bar segment, e.g. "Duy Tran Khanh · Unfinished bugs (22)". */
 export function workloadSegmentSelection(
@@ -42,6 +51,7 @@ export function MemberTicketsDialog({
 }: MemberTicketsDialogProps) {
   const { settings } = useOpSettings();
   const tickets = selection?.tickets ?? [];
+  const eventLabel = selection?.eventLabel;
 
   return (
     <Dialog open={selection !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -61,7 +71,11 @@ export function MemberTicketsDialog({
                 <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--id">#</TableHead>
                 <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--subject">Subject</TableHead>
                 <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--type">Type</TableHead>
-                <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--status">Status</TableHead>
+                {eventLabel ? (
+                  <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--event">{eventLabel}</TableHead>
+                ) : null}
+                {/* Always the ticket's current status, which can differ from its status when it was counted. */}
+                <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--status">Status now</TableHead>
                 <TableHead className="member-tickets-dialog__column member-tickets-dialog__column--deadline">Deadline</TableHead>
               </TableRow>
             </TableHeader>
@@ -103,6 +117,11 @@ export function MemberTicketsDialog({
                     <TableCell className="member-tickets-dialog__cell member-tickets-dialog__cell--type whitespace-nowrap text-muted-foreground">
                       {ticket.type}
                     </TableCell>
+                    {eventLabel ? (
+                      <TableCell className="member-tickets-dialog__cell member-tickets-dialog__cell--event whitespace-nowrap tabular-nums">
+                        {ticket.eventAt ? EVENT_DATE_FORMATTER.format(new Date(ticket.eventAt)) : <span className="text-muted-foreground">—</span>}
+                      </TableCell>
+                    ) : null}
                     <TableCell className="member-tickets-dialog__cell member-tickets-dialog__cell--status whitespace-nowrap text-muted-foreground">
                       {ticket.status}
                     </TableCell>

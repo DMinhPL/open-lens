@@ -11,6 +11,8 @@ import type {
 export interface ApiQueryError {
   status?: number;
   message: string;
+  /** Set when the request was cancelled on purpose (e.g. the page left); not a real failure. */
+  aborted?: boolean;
 }
 
 /** A same-origin request: a plain `url` for a GET, or `{ url, method, body }` for a write. */
@@ -55,7 +57,7 @@ export const openLensApi = createApi({
   reducerPath: "openLensApi",
   baseQuery: apiBaseQuery,
   refetchOnMountOrArgChange: 30,
-  tagTypes: ["WorkPackages", "Settings"],
+  tagTypes: ["WorkPackages", "Settings", "ReportStream"],
   endpoints: (builder) => ({
     /** The signed-in user's own work packages — backs `FiltersProvider`/`useFilters()`. */
     getMyWorkPackages: builder.query<{ workPackages: WorkPackage[] }, void>({

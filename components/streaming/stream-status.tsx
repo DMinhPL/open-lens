@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { RotateCw } from "lucide-react";
 import { gsap, MOTION_OK, MOTION_REDUCED, useGSAP } from "@/core/motion/gsap";
+import { Button } from "@/components/ui/button";
 
 export interface StreamStatusProps {
   pageClassName: string;
@@ -17,6 +19,10 @@ export interface StreamStatusProps {
   initialErrorLabel?: string;
   refreshErrorLabel?: string;
   errorClassName?: string;
+  /** When the shown report finished streaming (`Date.now()`); shows "Updated …" when set. */
+  lastUpdated?: number | null;
+  /** Restreams the report; shows a Refresh button when set. */
+  refresh?: () => void;
 }
 
 const LARGE_TEETH = 10;
@@ -53,6 +59,67 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia(MOTION_REDUCED).matches;
 }
 
+/** How often the "Updated … ago" text is recomputed. */
+const CLOCK_TICK_MS = 15_000;
+
+function subscribeToClock(onTick: () => void) {
+  const id = window.setInterval(onTick, CLOCK_TICK_MS);
+  return () => window.clearInterval(id);
+}
+
+/** Current time rounded down to the clock tick, so the value is stable between ticks; 0 on the server. */
+function useClock(): number {
+  return useSyncExternalStore(
+    subscribeToClock,
+    () => Math.floor(Date.now() / CLOCK_TICK_MS) * CLOCK_TICK_MS,
+    () => 0,
+  );
+}
+
+/** "just now", "5 min ago", "2 h ago" or "3 days ago". */
+function formatAge(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+/**
+ * The report's freshness line: "Updated 14:32 · 5 min ago" and a Refresh button. Stays on the page
+ * (unlike the progress panel, which slides away when a stream finishes). While a stream runs it
+ * reads "Updating…" and the button spins and is disabled.
+ */
+function StreamFreshness({ baseClass, lastUpdated, refresh, active }: Readonly<{ baseClass: string; lastUpdated: number | null; refresh?: () => void; active: boolean }>) {
+  const now = useClock();
+  const updatedAt = lastUpdated === null ? null : new Date(lastUpdated);
+  const sameDay = updatedAt !== null && now > 0 && updatedAt.toDateString() === new Date(now).toDateString();
+  const timeLabel = updatedAt?.toLocaleString(undefined, sameDay ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const ageLabel = updatedAt !== null && now > 0 ? formatAge(Math.max(0, now - updatedAt.getTime())) : null;
+
+  return (
+    <div className={`${baseClass}freshness stream-status__freshness flex items-center justify-end gap-2 text-xs text-muted-foreground`}>
+      <span className="stream-status__freshness-text">
+        {active ? "Updating…" : null}
+        {!active && updatedAt ? (
+          <>
+            Updated <time className="stream-status__freshness-time font-medium text-foreground/80" dateTime={updatedAt.toISOString()} title={updatedAt.toLocaleString()}>{timeLabel}</time>
+            {ageLabel ? <span className="stream-status__freshness-age"> · {ageLabel}</span> : null}
+          </>
+        ) : null}
+      </span>
+      {refresh ? (
+        <Button type="button" variant="outline" size="xs" className="stream-status__refresh" onClick={refresh} disabled={active} aria-label={active ? "Refreshing report" : "Refresh report"}>
+          <RotateCw className={`stream-status__refresh-icon ${active ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+          Refresh
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Mechanical counter: each digit is a drum that rolls to its value. */
 function Odometer({ value, width, className }: Readonly<{ value: number; width: number; className: string }>) {
   const scope = useRef<HTMLSpanElement>(null);
@@ -80,7 +147,7 @@ function Odometer({ value, width, className }: Readonly<{ value: number; width: 
 }
 
 /** Shared loading, progress, partial-data, and stream-error presentation for PM reports. */
-export function StreamStatus({ pageClassName, rangeLabel, report, receivedCount, totalCount, isComplete, isLoading, error, loadingLabel = "Loading report", updatingLabel = "Updating report", initialErrorLabel = "Failed to load data", refreshErrorLabel = "Refresh failed; showing partial/cached report", errorClassName }: StreamStatusProps) {
+export function StreamStatus({ pageClassName, rangeLabel, report, receivedCount, totalCount, isComplete, isLoading, error, loadingLabel = "Loading report", updatingLabel = "Updating report", initialErrorLabel = "Failed to load data", refreshErrorLabel = "Refresh failed; showing partial/cached report", errorClassName, lastUpdated = null, refresh }: StreamStatusProps) {
   const loading = !report && isLoading;
   const streaming = Boolean(report) && !isComplete && !error;
   const statusActive = loading || streaming;
@@ -234,6 +301,7 @@ export function StreamStatus({ pageClassName, rangeLabel, report, receivedCount,
         </div>
       </div>
     ) : null}
+    {refresh || lastUpdated !== null ? <StreamFreshness baseClass={errorBaseClass} lastUpdated={lastUpdated} refresh={refresh} active={statusActive} /> : null}
     {error && !report ? <p className={`${errorBaseClass}error ${errorBaseClass}error--initial text-sm text-destructive`}>{initialErrorLabel}: {error}</p> : null}
     {error && report ? <p className={`${errorBaseClass}error ${errorBaseClass}error--refresh text-sm text-destructive`}>{refreshErrorLabel}: {error}</p> : null}
   </>;
