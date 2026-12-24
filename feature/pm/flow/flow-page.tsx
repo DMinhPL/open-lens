@@ -16,18 +16,21 @@ import {
   type MemberTicketsSelection,
 } from '@/feature/pm/components/member-tickets-dialog';
 import { StreamStatus } from '@/components/streaming/stream-status';
-import { FlowAgingCard } from './flow-aging-card';
-import { FlowSegmentCard } from './flow-segment-card';
-import { FlowBalanceCard, FLOW_SERIES } from './flow-balance-card';
-import { FlowTimeInStatusCard } from './flow-time-in-status-card';
-import { FlowSectionHelp } from './flow-help';
-import { FlowPendingCard } from './flow-pending-card';
+import { FlowAgingCard } from './components/flow-aging-card';
+import { FlowSegmentCard } from './components/flow-segment-card';
+import { FlowBalanceCard, FLOW_SERIES } from './components/flow-balance-card';
+import { FlowTimeInStatusCard } from './components/flow-time-in-status-card';
+import { FlowSectionHelp } from './components/flow-help';
+import { FlowPendingCard } from './components/flow-pending-card';
 import {
   TicketCountButton,
   uniqueTickets,
   type ShowTickets,
-} from './ticket-count-button';
+} from '@/feature/pm/components/ticket-count-button';
 import type { MemberTicketRef } from '@/core/domain/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SectionSkeleton } from '@/feature/pm/components/section-skeleton';
+import { ReportNotice } from '@/feature/pm/components/report-notices';
 
 /** A KPI number that opens the tickets behind it; "View tickets" makes the action visible. */
 function StatValue({
@@ -36,7 +39,9 @@ function StatValue({
   title,
   context,
   onShow,
+  loading = false,
 }: Readonly<{
+  loading?: boolean;
   value: number | undefined;
   tickets: MemberTicketRef[];
   title: string;
@@ -44,7 +49,9 @@ function StatValue({
   onShow: ShowTickets;
 }>) {
   if (value === undefined)
-    return (
+    return loading ? (
+      <Skeleton className='flow-page__stat-skeleton h-9 w-16' />
+    ) : (
       <div className='flow-page__stat-value text-3xl font-semibold'>—</div>
     );
   return (
@@ -74,7 +81,7 @@ function StatValue({
 import type { FlowSegment } from '@/core/domain/flow-report';
 const CycleTimeChart = dynamic(
   () =>
-    import('@/feature/dashboard/components/cycle-time-chart').then(
+    import('@/feature/pm/components/cycle-time-chart').then(
       (module) => module.CycleTimeChart,
     ),
   { ssr: false },
@@ -94,11 +101,9 @@ export default function FlowPage() {
   const report = state.report;
   if (!projectId)
     return (
-      <Card className='flow-page__no-project'>
-        <CardContent className='flow-page__no-project-message pt-6 text-sm text-muted-foreground'>
-          Select a specific project to view Flow Analytics.
-        </CardContent>
-      </Card>
+      <ReportNotice className='flow-page__no-project'>
+        Select a specific project to view Flow Analytics.
+      </ReportNotice>
     );
   if (state.error && !report)
     return (
@@ -108,6 +113,8 @@ export default function FlowPage() {
         initialErrorLabel='Unable to load Flow Analytics'
       />
     );
+  // Nothing streamed yet: show skeletons, not zeros that would read as "no tickets".
+  const loading = !report;
   const coverage = flowHistoryCoverageLabel(report?.historyCoverage, {
     loading: state.isLoading && !report,
   });
@@ -160,11 +167,12 @@ export default function FlowPage() {
               value={report?.currentWip}
               tickets={wipTickets}
               title='Current WIP'
-              context='Started, unfinished Task/Bug'
+              context='Started, unfinished Task/Bug/Feedback'
               onShow={showTickets}
+              loading={loading}
             />
             <p className='flow-page__stat-note text-xs text-muted-foreground'>
-              Task/Bug unfinished
+              Task/Bug/Feedback unfinished
             </p>
           </CardContent>
         </Card>
@@ -184,6 +192,7 @@ export default function FlowPage() {
               title='Start not observed'
               context='In progress with no observed start'
               onShow={showTickets}
+              loading={loading}
             />
             <p className='flow-page__stat-note text-xs text-muted-foreground'>
               Excluded from aging rows
@@ -206,6 +215,7 @@ export default function FlowPage() {
               title='User stories'
               context='Not covered by flow metrics'
               onShow={showTickets}
+              loading={loading}
             />
             <p className='flow-page__stat-note text-xs text-muted-foreground'>
               Not in flow metrics
@@ -213,10 +223,24 @@ export default function FlowPage() {
           </CardContent>
         </Card>
       </section>
+      {loading ? (
+        <>
+          <section className='flow-page__segments grid gap-4 lg:grid-cols-2'>
+            <SectionSkeleton body='bars' label='Loading tickets by stage' />
+            <SectionSkeleton body='bars' label='Loading tickets by assignee' />
+          </section>
+          <SectionSkeleton body='rows' rows={6} label='Loading aging' />
+          <SectionSkeleton body='chart' label='Loading flow balance' />
+          <SectionSkeleton body='chart' label='Loading cycle time' />
+          <SectionSkeleton body='panels' label='Loading time in status' />
+          <SectionSkeleton body='rows' label='Loading time in pending' />
+        </>
+      ) : (
+      <>
       <section className='flow-page__segments grid gap-4 lg:grid-cols-2'>
         <FlowSegmentCard
           title='By current stage'
-          description='Unfinished Task/Bug by workflow stage. Select a stage to see its tickets.'
+          description='Unfinished Task/Bug/Feedback by workflow stage. Select a stage to see its tickets.'
           variant='stage'
           segments={report?.byStage ?? []}
           onSelect={selectSegment('By current stage')}
@@ -224,7 +248,7 @@ export default function FlowPage() {
         />
         <FlowSegmentCard
           title='By current assignee'
-          description='Unfinished Task/Bug by who holds it now. Select a person to see their tickets.'
+          description='Unfinished Task/Bug/Feedback by who holds it now. Select a person to see their tickets.'
           variant='assignee'
           segments={report?.byAssignee ?? []}
           onSelect={selectSegment('By current assignee')}
@@ -326,7 +350,7 @@ export default function FlowPage() {
         aria-label='Cycle time distribution'
       >
         <CycleTimeChart
-          title='Task & Bug cycle time'
+          title='Task, Bug & Feedback cycle time'
           data={report?.cycleTime ?? []}
           metric='cycle'
           excludedCount={report?.cycleTimeExcludedCount ?? 0}
@@ -342,6 +366,8 @@ export default function FlowPage() {
         durations={report?.pendingDurations ?? []}
         onShowTickets={showTickets}
       />
+      </>
+      )}
       <MemberTicketsDialog
         selection={selection}
         onClose={() => setSelection(null)}

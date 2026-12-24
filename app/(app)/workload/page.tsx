@@ -70,7 +70,7 @@ export default function WorkloadPage() {
   } = useWorkloadReportStream(hasValidProject ? { projectId } : null);
   const streamLoading = !extendedReport && isLoading;
 
-  // Only Task/Bug whose development is not finished (Open, Pending, In Progress); same rule as the PM page.
+  // Only Task/Bug/Feedback whose development is not finished (Open, Pending, In Progress); same rule as the PM page.
   const workload = useMemo(
     () =>
       computeOpenTaskBugWorkload(
@@ -116,7 +116,7 @@ export default function WorkloadPage() {
       <Card className="workload-page__card">
         <CardHeader className="workload-page__header flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle className="workload-page__title text-sm font-medium">
-            Open Task and Bug workload for {projectName} by{" "}
+            Open Task, Bug and Feedback workload for {projectName} by{" "}
             {GROUP_OPTIONS.find((g) => g.value === groupBy)?.label.toLowerCase()}
           </CardTitle>
           <div className="workload-page__controls flex flex-wrap items-center gap-2">
@@ -163,7 +163,7 @@ export default function WorkloadPage() {
               onSelectAgent={(agent) =>
                 setSelection({
                   memberName: agent.name,
-                  columnLabel: "Open tasks and bugs",
+                  columnLabel: "Open tasks, bugs and feedback",
                   tickets: agent.entry.tickets ?? [],
                 })
               }
@@ -176,11 +176,11 @@ export default function WorkloadPage() {
           )}
           {legacyError ? <p className="workload-page__legacy-error mt-3 text-sm text-destructive">Failed to load legacy workload data: {legacyError}</p> : null}
           <p className="workload-page__note mt-3 text-xs text-muted-foreground">
-            Tasks and Bugs not yet finished by development (Open, Pending or In Progress). QC (Resolved, In
+            Tasks, Bugs and Feedback not yet finished by development (Open, Pending or In Progress). QC (Resolved, In
             Reviewed) and finished work are excluded. Current snapshot: the date range does not change this chart.
             {view === "network"
               ? "Select a person to list their tickets."
-              : "Select a Task or Bug segment to list its tickets."}
+              : "Select a Task, Bug or Feedback segment to list its tickets."}
           </p>
           <MemberTicketsDialog
             selection={selection}

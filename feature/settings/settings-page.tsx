@@ -15,13 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFilters, DEFAULT_PROJECT_KEY } from "@/core/filters-context";
@@ -556,28 +550,23 @@ export default function SettingsPage() {
               icon={<SlidersHorizontalIcon className="settings-page__icon size-4" aria-hidden />}
               className="settings-page__default-project-card"
             >
-              <Select
+              <SearchableSelect
+                className="settings-page__default-project-trigger w-full"
+                aria-label="Default project"
                 value={defaultProject}
                 onValueChange={handleDefaultProjectChange}
-              >
-                <SelectTrigger
-                  className="settings-page__default-project-trigger w-full"
-                  aria-label="Default project"
-                >
-                  <SelectValue placeholder="All projects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All projects</SelectItem>
-                  {projects.map((projectOption) => (
-                    <SelectItem
-                      key={projectOption.id}
-                      value={String(projectOption.id)}
-                    >
-                      {projectOption.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={[
+                  { value: "all", label: "All projects" },
+                  ...projects.map((projectOption) => ({
+                    value: String(projectOption.id),
+                    label: projectOption.name,
+                    keywords: projectOption.identifier,
+                  })),
+                ]}
+                placeholder="All projects"
+                searchPlaceholder="Search projects…"
+                emptyText="No projects found."
+              />
             </LabStation>
 
             <LabStation

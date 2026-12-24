@@ -25,11 +25,12 @@ interface AgentNodeProps {
   style?: CSSProperties;
 }
 
-/** One person in the agent network: orb with a Task/Bug ring, tickets left, and a live state badge. */
+/** One person in the agent network: orb with a Task/Bug/Feedback ring, tickets left, and a live state badge. */
 export function AgentNode({ agent, agentIndex, floatDelay, dimmed, onSelect, onHoverChange, className, style }: Readonly<AgentNodeProps>) {
   const state = AGENT_STATE_STYLE[agent.state];
   const taskShare = agent.left === 0 ? 100 : (agent.taskCount / agent.left) * 100;
-  const ring = `conic-gradient(${getTypeColor("Task")} 0 ${taskShare}%, ${getTypeColor("Bug")} ${taskShare}% 100%)`;
+  const bugEnd = agent.left === 0 ? 100 : taskShare + (agent.bugCount / agent.left) * 100;
+  const ring = `conic-gradient(${getTypeColor("Task")} 0 ${taskShare}%, ${getTypeColor("Bug")} ${taskShare}% ${bugEnd}%, ${getTypeColor("Feedback")} ${bugEnd}% 100%)`;
 
   return (
     <button
@@ -40,7 +41,7 @@ export function AgentNode({ agent, agentIndex, floatDelay, dimmed, onSelect, onH
       onMouseLeave={() => onHoverChange(null)}
       onFocus={() => onHoverChange(agent.name)}
       onBlur={() => onHoverChange(null)}
-      aria-label={`${agent.name}: ${agent.left} left (${agent.taskCount} tasks, ${agent.bugCount} bugs), ${state.label.toLowerCase()}. Show tickets.`}
+      aria-label={`${agent.name}: ${agent.left} left (${agent.taskCount} tasks, ${agent.bugCount} bugs, ${agent.feedbackCount} feedback), ${state.label.toLowerCase()}. Show tickets.`}
       className={cn(
         "agent-node group flex w-[124px] flex-col items-center gap-1.5 rounded-2xl border bg-card/85 px-2 pb-2.5 pt-3 text-center shadow-sm backdrop-blur-md transition-[opacity,box-shadow,border-color] duration-300 outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
         `agent-node--${agent.state}`,
@@ -92,6 +93,12 @@ export function AgentNode({ agent, agentIndex, floatDelay, dimmed, onSelect, onH
             <span aria-hidden className="agent-node__split-dot size-2 rounded-full" style={{ backgroundColor: getTypeColor("Bug") }} />
             {agent.bugCount}
           </span>
+          {agent.feedbackCount > 0 ? (
+            <span className="agent-node__split-item agent-node__split-item--feedback flex items-center gap-1">
+              <span aria-hidden className="agent-node__split-dot size-2 rounded-full" style={{ backgroundColor: getTypeColor("Feedback") }} />
+              {agent.feedbackCount}
+            </span>
+          ) : null}
         </span>
 
         <span className={cn(`agent-node__state agent-node__state--${agent.state} text-[10px] font-semibold uppercase tracking-wider`, state.text)}>

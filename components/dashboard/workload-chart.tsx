@@ -7,7 +7,7 @@ import { useChartInk } from "@/core/colors/use-chart-colors";
 import { getTypeColor } from "@/core/colors/type-colors";
 import type { TaskBugWorkloadEntry } from "@/core/domain/types";
 
-export type WorkloadSegment = "task" | "bug";
+export type WorkloadSegment = "task" | "bug" | "feedback";
 
 interface WorkloadChartProps {
   data: TaskBugWorkloadEntry[];
@@ -15,8 +15,8 @@ interface WorkloadChartProps {
   onSegmentClick?: (entry: TaskBugWorkloadEntry, segment: WorkloadSegment) => void;
 }
 
-// Dataset order below: 0 = Task, 1 = Bug.
-const SEGMENT_BY_DATASET: WorkloadSegment[] = ["task", "bug"];
+// Dataset order below: 0 = Task, 1 = Bug, 2 = Feedback.
+const SEGMENT_BY_DATASET: WorkloadSegment[] = ["task", "bug", "feedback"];
 
 export function WorkloadChart({ data, onSegmentClick }: WorkloadChartProps) {
   const ink = useChartInk();
@@ -47,6 +47,13 @@ export function WorkloadChart({ data, onSegmentClick }: WorkloadChartProps) {
         label: "Bug",
         data: data.map((d) => d.bugCount),
         backgroundColor: getTypeColor("Bug"),
+        borderRadius: 4,
+        maxBarThickness: 36,
+      },
+      {
+        label: "Feedback",
+        data: data.map((d) => d.feedbackCount),
+        backgroundColor: getTypeColor("Feedback"),
         borderRadius: 4,
         maxBarThickness: 36,
       },

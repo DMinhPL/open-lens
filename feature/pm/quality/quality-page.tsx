@@ -1,51 +1,142 @@
-"use client";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useFilters } from "@/core/filters-context";
-import { flowHistoryCoverageLabel } from "@/core/domain/coverage-label";
-import { useQualityReportStream } from "./use-quality-report-stream";
-import { MemberTicketsDialog, type MemberTicketsSelection } from "@/feature/pm/components/member-tickets-dialog";
-import { StreamStatus } from "@/components/streaming/stream-status";
-
-const WINDOW = "Selected date range; weeks use Asia/Ho_Chi_Minh local half-open boundaries";
-
-function PendingCard({ title, reason }: { title: string; reason: string }) {
-  return <Card className="pending-card"><CardHeader className="pending-card__header"><CardTitle className="pending-card__title text-sm">{title}</CardTitle></CardHeader><CardContent className="pending-card__content"><div className="pending-card__status font-semibold">unavailable — pending</div><p className="pending-card__note mt-1 text-xs text-muted-foreground">Unit: metric; population: Task/Bug (User Story not covered); time window: {WINDOW}. {reason}</p></CardContent></Card>;
-}
-
-function UnavailableCard({ title, reason }: { title: string; reason: string }) {
-  return <Card className="unavailable-card"><CardHeader className="unavailable-card__header"><CardTitle className="unavailable-card__title text-sm">{title}</CardTitle></CardHeader><CardContent className="unavailable-card__content"><div className="unavailable-card__status font-semibold">unavailable — no data</div><p className="unavailable-card__note mt-1 text-xs text-muted-foreground">Unit: metric; population: Bug; time window: {WINDOW}. {reason}</p></CardContent></Card>;
-}
-
-function DecisionCard({ title, summary, onSelect }: { title: string; summary: import("@/core/domain/types").QualityDecisionSummary; onSelect: (tickets: import("@/core/domain/types").MemberTicketRef[], label: string) => void }) {
-  return <Card className="decision-card"><CardHeader className="decision-card__header"><CardTitle className="decision-card__title text-sm">{title}</CardTitle></CardHeader><CardContent className="decision-card__content"><p className="decision-card__note mb-2 text-xs text-muted-foreground">First QC decision after first QC entry. Developed → In Reviewed is a re-check, not a decision.</p>{summary.decidedCount ? <><p className="decision-card__rates font-semibold">Pass {summary.passRatePercent?.toFixed(1)}% ({summary.passCount}/{summary.decidedCount}) · Return {summary.returnRatePercent?.toFixed(1)}% ({summary.returnCount}/{summary.decidedCount})</p><p className="decision-card__counts text-xs text-muted-foreground">No decision: {summary.noDecisionCount}; immature: {summary.immatureCount}</p><div className="decision-card__actions mt-2 flex gap-2"><button className="decision-card__pass-button rounded border px-2 py-1 text-xs" onClick={() => onSelect(summary.passTickets, "First-pass")}>Pass drill-down</button><button className="decision-card__return-button rounded border px-2 py-1 text-xs" onClick={() => onSelect(summary.returnTickets, "Return")}>Return drill-down</button></div></> : <p className="decision-card__empty-state font-semibold">unavailable — no QC decisions (n=0)</p>}</CardContent></Card>;
-}
+'use client';
+import { useState } from 'react';
+import { useFilters } from '@/core/filters-context';
+import { flowHistoryCoverageLabel } from '@/core/domain/coverage-label';
+import { useQualityReportStream } from './use-quality-report-stream';
+import {
+  MemberTicketsDialog,
+  type MemberTicketsSelection,
+} from '@/feature/pm/components/member-tickets-dialog';
+import type { ShowTickets } from '@/feature/pm/components/ticket-count-button';
+import { StreamStatus } from '@/components/streaming/stream-status';
+import { QualityBugBalanceCard } from './components/quality-bug-balance-card';
+import { QualityBacklogCard } from './components/quality-backlog-card';
+import { QualityResolutionCard } from './components/quality-resolution-card';
+import { QualityReopenCard } from './components/quality-reopen-card';
+import { QualityFirstPassCard } from './components/quality-first-pass-card';
+import { QualityNotMeasurableCard } from './components/quality-not-measurable-card';
+import {
+  HistoryUnavailableNotice,
+  ReportNotice,
+} from '@/feature/pm/components/report-notices';
 
 export default function QualityPage() {
   const { project, projects, dateRange } = useFilters();
-  const projectId = project === "all" ? null : Number(project);
-  const state = useQualityReportStream(projectId && Number.isSafeInteger(projectId) ? { projectId, range: dateRange } : null);
-  const [selection, setSelection] = useState<MemberTicketsSelection | null>(null);
+  const projectId = project === 'all' ? null : Number(project);
+  const state = useQualityReportStream(
+    projectId && Number.isSafeInteger(projectId)
+      ? { projectId, range: dateRange }
+      : null,
+  );
+  const [selection, setSelection] = useState<MemberTicketsSelection | null>(
+    null,
+  );
   const report = state.report;
-  if (!projectId) return <Card className="quality-page__no-project"><CardContent className="quality-page__no-project-message pt-6 text-sm text-muted-foreground">Select a specific project to view Quality Analytics.</CardContent></Card>;
-  if (state.error && !report) return <StreamStatus pageClassName="quality-page__status" {...state} initialErrorLabel="Unable to load Quality Analytics" />;
-  const coverage = flowHistoryCoverageLabel(report?.historyCoverage, { loading: state.isLoading && !report });
-  const historyUnavailable = Boolean(report?.historyCoverage && report.historyCoverage.total > 0 && report.historyCoverage.loaded === 0);
-  const projectName = projects.find((candidate) => candidate.id === projectId)?.name ?? "Selected project";
-  return <div className="quality-page flex flex-col gap-6" aria-busy={state.isLoading || (!!report && !state.isComplete && !state.error)}><StreamStatus pageClassName="quality-page__status" {...state} updatingLabel="Updating quality analytics" />
-    {historyUnavailable ? <Card className="quality-page__history-warning"><CardContent className="quality-page__history-warning-message pt-6 text-sm">Dummy data / history unavailable: history-dependent quality metrics may not be computed; no history-derived zeroes should be interpreted as observed quality.</CardContent></Card> : null}
-    <div className="quality-page__header"><h1 className="quality-page__title text-xl font-semibold">Quality Analytics</h1><p className="quality-page__subtitle text-sm text-muted-foreground">{projectName} · {dateRange.from} → {dateRange.to}</p><p className="quality-page__coverage text-xs text-muted-foreground">{coverage.label}{coverage.detail ? ` (${coverage.detail})` : ""}</p></div>
-    <section className="quality-page__bug-section grid gap-4 lg:grid-cols-2">
-      <Card className="quality-page__inflow-card"><CardHeader className="quality-page__card-header"><CardTitle className="quality-page__card-title text-sm">Weekly Bug inflow</CardTitle></CardHeader><CardContent className="quality-page__card-content"><p className="quality-page__card-note mb-3 text-xs text-muted-foreground">Unit: Bugs created; population: Bug (Task and User Story not covered); time window: {WINDOW}.</p>{state.isLoading && !report ? <p className="quality-page__loading text-sm text-muted-foreground">Loading…</p> : report?.bugInflow.length ? <div className="quality-page__bucket-list grid gap-2">{report.bugInflow.map((bucket) => <button key={bucket.date} className="quality-page__bucket flex justify-between rounded border p-2 text-left text-sm" onClick={() => setSelection({ memberName: bucket.label, columnLabel: "Bug inflow", tickets: bucket.tickets })}><span className="quality-page__bucket-label">{bucket.label}</span><span className="quality-page__bucket-count font-semibold">{bucket.count} Bugs</span></button>)}</div> : <p className="quality-page__empty-state text-sm text-muted-foreground">No Bug data in this window.</p>}</CardContent></Card>
-      <Card className="quality-page__backlog-card"><CardHeader className="quality-page__card-header"><CardTitle className="quality-page__card-title text-sm">Current Bug backlog by priority</CardTitle></CardHeader><CardContent className="quality-page__card-content"><p className="quality-page__card-note mb-3 text-xs text-muted-foreground">Unit: unfinished Bugs; population: Bug (Task and User Story not covered); time window: current snapshot as of stream completion.</p>{state.isLoading && !report ? <p className="quality-page__loading text-sm text-muted-foreground">Loading…</p> : report?.bugBacklog.length ? <div className="quality-page__bucket-list grid gap-2">{report.bugBacklog.map((bucket) => <button key={bucket.key} className="quality-page__bucket flex justify-between rounded border p-2 text-left text-sm" onClick={() => setSelection({ memberName: bucket.key, columnLabel: "Bug backlog", tickets: bucket.tickets })}><span className="quality-page__bucket-label">{bucket.key}</span><span className="quality-page__bucket-count font-semibold">{bucket.count} Bugs</span></button>)}<p className="quality-page__footnote text-xs text-muted-foreground">Total unfinished Bugs: {report.unfinishedBugCount}; drill-down rows equal each count.</p></div> : <p className="quality-page__empty-state text-sm text-muted-foreground">No unfinished Bugs in this snapshot.</p>}</CardContent></Card>
-    </section>
-    <section className="quality-page__outcome-section grid gap-4 lg:grid-cols-2">
-      <Card className="quality-page__resolved-card"><CardHeader className="quality-page__card-header"><CardTitle className="quality-page__card-title text-sm">Resolved Bugs and time</CardTitle></CardHeader><CardContent className="quality-page__card-content"><p className="quality-page__card-note mb-2 text-xs text-muted-foreground">Weekly resolved Bugs; observed completion. n &lt; 5 is low confidence.</p>{report ? <><p className="quality-page__stat-value font-semibold">{report.resolvedBugCount} resolved Bugs</p><p className="quality-page__stat-detail text-sm">Lead P50/P85: {report.resolutionLeadTime.p50Days ?? "—"}/{report.resolutionLeadTime.p85Days ?? "—"} days (n={report.resolutionLeadTime.n})</p><p className="quality-page__stat-detail text-sm">Cycle P50/P85: {report.cycleTime.p50Days ?? "—"}/{report.cycleTime.p85Days ?? "—"} days (n={report.cycleTime.n}; excluded: {report.cycleTime.excludedStartNotObserved})</p></> : <p className="quality-page__loading">Loading…</p>}</CardContent></Card>
-      <Card className="quality-page__reopen-card"><CardHeader className="quality-page__card-header"><CardTitle className="quality-page__card-title text-sm">Reopen rate</CardTitle></CardHeader><CardContent className="quality-page__card-content"><p className="quality-page__card-note mb-2 text-xs text-muted-foreground">Completed → non-completed within 14 days; first completion transition in range. Developed → In Reviewed is not a reopen.</p>{report ? report.reopen.ratePercent === null ? <p className="quality-page__empty-state font-semibold">unavailable — no mature completed cohort (immature: {report.reopen.immatureCount})</p> : <><p className="quality-page__stat-value font-semibold">Rate {report.reopen.ratePercent.toFixed(1)}% ({report.reopen.reopenedCount}/{report.reopen.matureCount})</p><button className="quality-page__drill-button mt-2 rounded border px-2 py-1 text-sm" onClick={() => setSelection({ memberName: "Reopened", columnLabel: "Reopen items", tickets: report.reopen.reopenedTickets })}>View reopened items</button></> : <p className="quality-page__loading">Loading…</p>}</CardContent></Card>
-      {report ? <><DecisionCard title="First-pass acceptance — Tasks" summary={report.firstPass.byType[0]!} onSelect={(tickets, label) => setSelection({ memberName: "Tasks", columnLabel: label, tickets })} /><DecisionCard title="First-pass acceptance — Bugs" summary={report.firstPass.byType[1]!} onSelect={(tickets, label) => setSelection({ memberName: "Bugs", columnLabel: label, tickets })} /></> : <><PendingCard title="First-pass acceptance" reason="Loading QC decisions." /><PendingCard title="Reopen rate" reason="Loading completion history." /></>}
-    </section>
-    <section className="quality-page__unavailable-section grid gap-4 lg:grid-cols-3"><UnavailableCard title="Confirmed defect rate" reason="No Bug → originating ticket link is available." /><UnavailableCard title="Escaped defect rate" reason="Environment is filled on 0/88 Bugs." /><UnavailableCard title="Rework effort ratio" reason="Logged hours have no rework classification." /></section>
-    {state.isLoading && report ? <p className="quality-page__partial-notice text-xs text-muted-foreground">Partial data — more work packages or history are loading.</p> : null}
-    <MemberTicketsDialog selection={selection} onClose={() => setSelection(null)} description="Bugs counted in the selected Quality Analytics bucket." />
-  </div>;
+  if (!projectId)
+    return (
+      <ReportNotice className='quality-page__no-project'>
+        Select a specific project to view Quality Analytics.
+      </ReportNotice>
+    );
+  if (state.error && !report)
+    return (
+      <StreamStatus
+        pageClassName='quality-page__status'
+        {...state}
+        initialErrorLabel='Unable to load Quality Analytics'
+      />
+    );
+  const loading = state.isLoading && !report;
+  const coverage = flowHistoryCoverageLabel(report?.historyCoverage, {
+    loading,
+  });
+  const historyUnavailable = Boolean(
+    report?.historyCoverage &&
+    report.historyCoverage.total > 0 &&
+    report.historyCoverage.loaded === 0,
+  );
+  const projectName =
+    projects.find((candidate) => candidate.id === projectId)?.name ??
+    'Selected project';
+  const showTickets: ShowTickets = (title, context, tickets, eventLabel) =>
+    setSelection({
+      memberName: title,
+      columnLabel: context,
+      tickets,
+      eventLabel,
+    });
+  return (
+    <div
+      className='quality-page flex flex-col gap-6'
+      aria-busy={
+        state.isLoading || (!!report && !state.isComplete && !state.error)
+      }
+    >
+      <StreamStatus
+        pageClassName='quality-page__status'
+        {...state}
+        updatingLabel='Updating quality analytics'
+      />
+      <div className='quality-page__header'>
+        <h1 className='quality-page__title text-xl font-semibold'>
+          Quality Analytics
+        </h1>
+        <p className='quality-page__subtitle text-sm text-muted-foreground'>
+          {projectName} · {dateRange.from} → {dateRange.to}
+        </p>
+      </div>
+      <p className='quality-page__coverage text-xs text-muted-foreground'>
+        {coverage.label}
+        {coverage.detail ? ` (${coverage.detail})` : ''}
+      </p>
+      {historyUnavailable ? (
+        <HistoryUnavailableNotice className='quality-page__history-warning'>
+              Resolution time, reopen rate and first-pass acceptance need it. A
+              zero below means “not measured”, not “no problems”.
+        </HistoryUnavailableNotice>
+      ) : null}
+      <QualityBugBalanceCard
+        created={report?.bugInflow ?? []}
+        resolved={report?.resolvedBugInflow ?? []}
+        loading={loading}
+        onShowTickets={showTickets}
+      />
+      <section className='quality-page__bug-section grid gap-4 lg:grid-cols-2'>
+        <QualityBacklogCard
+          buckets={report?.bugBacklog ?? []}
+          loading={loading}
+          onShowTickets={showTickets}
+        />
+        <QualityResolutionCard
+          resolvedCount={report?.resolvedBugCount}
+          resolvedWeeks={report?.resolvedBugInflow ?? []}
+          lead={report?.resolutionLeadTime}
+          cycle={report?.cycleTime}
+          loading={loading}
+          onShowTickets={showTickets}
+        />
+      </section>
+      <section className='quality-page__outcome-section grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'>
+        <QualityFirstPassCard
+          byType={report?.firstPass.byType}
+          onShowTickets={showTickets}
+        />
+        <QualityReopenCard
+          reopen={report?.reopen}
+          onShowTickets={showTickets}
+        />
+      </section>
+      <QualityNotMeasurableCard />
+      {state.isLoading && report ? (
+        <p className='quality-page__partial-notice text-xs text-muted-foreground'>
+          Partial data — more work packages or history are loading.
+        </p>
+      ) : null}
+      <MemberTicketsDialog
+        selection={selection}
+        onClose={() => setSelection(null)}
+        description='Tickets behind the selected number or bar. Select a ticket number or subject to open it in OpenProject.'
+      />
+    </div>
+  );
 }

@@ -23,6 +23,7 @@ import type {
 import { computeOpenTaskBugWorkload } from "@/core/domain/workload";
 import { computeDeliveryReport } from "@/core/domain/delivery-report";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 /** Builds the compact read model consumed by Project Manager mode. */
 export function computeProjectManagerReport(
@@ -34,7 +35,7 @@ export function computeProjectManagerReport(
   historyCoverage?: HistoryCoverage,
   normalized: ReadonlyMap<number, readonly NormalizedEvent[]> = new Map(),
 ): ProjectManagerReport {
-  const flowWorkPackages = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const flowWorkPackages = workPackages.filter((wp) => isDevWorkType(wp.type));
   const loaded = flowWorkPackages.filter((wp) => history.has(wp.id)).length;
   const total = flowWorkPackages.length;
   // Every coverage counter is about Task/Bug, the population the flow charts use (C6): the loader's

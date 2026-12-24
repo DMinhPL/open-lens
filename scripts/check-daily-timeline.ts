@@ -16,7 +16,12 @@ assert.equal(report.exceptions.newlyOverdue.length, report.exceptions.newlyOverd
 const events = extractDailyEvents(workPackages, normalized, { from: "2026-12-15", to: "2026-12-16" }).events;
 assert.equal(report.sevenDay.at(-1)?.startedToday, new Set(events.filter((item) => item.kind === "started").map((item) => item.ticketId)).size);
 console.log("daily timeline T27 drill-down and seven-day reconciliation fixtures passed");
-const streamHook = readFileSync("core/streaming/use-sse-stream.ts", "utf8");
-assert.match(streamHook, /controller\.abort\(\)/);
-assert.match(streamHook, /if \(state\.url !== url\) return initialState/);
-console.log("context switch hook reset fixture passed");
+// Context switch (project, range, member): the running stream is cancelled and the old report is not shown.
+const streamHook = readFileSync("core/streaming/use-report-stream.ts", "utf8");
+const streamEndpoint = readFileSync("core/api/report-stream-api.ts", "utf8");
+const streamReader = readFileSync("core/streaming/read-sse-stream.ts", "utf8");
+assert.match(streamHook, /getRunningQueryThunk\("reportStream", arg\)\)\?\.abort\(\)/, "query change must abort the running stream");
+assert.match(streamEndpoint, /signal: api\.signal/, "endpoint must pass the abort signal to the reader");
+assert.match(streamReader, /fetch\(url, \{ signal \}\)/, "reader must abort the HTTP request");
+assert.match(streamHook, /const cached = result\.currentData;/, "hook must not show the previous query's report");
+console.log("context switch stream reset fixture passed");

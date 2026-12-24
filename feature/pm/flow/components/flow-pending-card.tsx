@@ -1,34 +1,33 @@
 "use client";
 
 /**
- * Flow Analytics → Time in Pending: how long Tasks and Bugs sat in Pending / On hold during the range.
+ * Flow Analytics → Time in Pending: how long Tasks, Bugs and Feedback sat in Pending / On hold during the range.
  * Residence only: OpenLens cannot tell *why* a ticket was pending, so this is not a blocker count.
  *
  * Summary tiles per type (typical, P85, tickets, total days waited), then every ticket with Pending
  * time, longest first. Tickets above their type's P85 are marked; a row opens the ticket in OpenProject.
  */
 import { useMemo, useState } from "react";
-import { ExternalLink, PauseCircle } from "lucide-react";
+import { PauseCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CFD_STAGES } from "@/core/domain/cfd-stages";
-import { LOW_CONFIDENCE_SAMPLE_SIZE } from "@/core/domain/flow-report";
 import type { FlowPendingDuration, FlowPendingSummary } from "@/core/domain/types";
-import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
-import { useOpSettings } from "@/core/openproject/use-op-settings";
+import { TicketLink, ticketRowClick, useTicketUrl } from "@/feature/pm/components/ticket-link";
 import { cn } from "@/core/utils";
+import { DEV_WORK_TYPES } from "@/core/domain/work-types";
+import { LowSampleBadge } from "@/feature/pm/components/low-sample-badge";
+import { formatDays } from "@/feature/pm/report-format";
 import { FlowSectionHelp } from "./flow-help";
-import { TicketCountButton, type ShowTickets } from "./ticket-count-button";
+import { TicketCountButton, type ShowTickets } from "@/feature/pm/components/ticket-count-button";
 
-const TYPES = ["Task", "Bug"] as const;
+const TYPES = DEV_WORK_TYPES;
+/** Task and Bug always get a tile; Feedback only when it has pending tickets. */
+const ALWAYS_SHOWN = new Set<string>(["Task", "Bug"]);
 type TypeFilter = "all" | (typeof TYPES)[number];
 
 const PENDING_COLOR = CFD_STAGES.find((stage) => stage.key === "pending")?.color ?? "var(--muted-foreground)";
-
-function formatDays(days: number | null): string {
-  return days === null ? "—" : `${days} d`;
-}
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
@@ -46,13 +45,7 @@ function SummaryTile({
         <span className="text-sm font-semibold">{summary.type}</span>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {summary.lowConfidence && summary.n > 0 ? (
-            <Badge
-              variant="outline"
-              className="border-amber-500/30 bg-amber-500/10 px-1.5 text-[10px] font-normal text-amber-700 dark:text-amber-300"
-              title={`Fewer than ${LOW_CONFIDENCE_SAMPLE_SIZE} tickets: treat these numbers as a rough hint.`}
-            >
-              Low sample
-            </Badge>
+            <LowSampleBadge />
           ) : null}
           <TicketCountButton
             tickets={durations.map((row) => row.ticket)}
@@ -92,7 +85,7 @@ export function FlowPendingCard({
   durations,
   onShowTickets,
 }: Readonly<{ summary: FlowPendingSummary[]; durations: FlowPendingDuration[]; onShowTickets: ShowTickets }>) {
-  const { settings } = useOpSettings();
+  const ticketUrl = useTicketUrl();
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const p85ByType = useMemo(() => new Map(summary.map((row) => [row.type, row.p85Days])), [summary]);
   const rows = useMemo(
@@ -100,6 +93,7 @@ export function FlowPendingCard({
     [durations, typeFilter],
   );
   const longest = Math.max(1, ...rows.map((row) => row.pendingDays));
+  const visibleTypes = TYPES.filter((type) => ALWAYS_SHOWN.has(type) || durations.some((row) => row.type === type));
   const countByType = (type: TypeFilter) => (type === "all" ? durations.length : durations.filter((row) => row.type === type).length);
 
   return (
@@ -112,7 +106,7 @@ export function FlowPendingCard({
               Time in Pending
             </CardTitle>
             <CardDescription className="flow-pending-card__description text-xs">
-              How long Tasks and Bugs sat in Pending or On hold during the selected range.
+              How long Tasks, Bugs and Feedback sat in Pending or On hold during the selected range.
             </CardDescription>
           </div>
           <FlowSectionHelp topic="timeInPending" />
@@ -124,8 +118,8 @@ export function FlowPendingCard({
       </CardHeader>
 
       <CardContent className="flow-pending-card__content space-y-4">
-        <div className="flow-pending-card__tiles grid gap-3 sm:grid-cols-2">
-          {TYPES.map((type) => {
+        <div className={cn("flow-pending-card__tiles grid gap-3 sm:grid-cols-2", visibleTypes.length > 2 && "lg:grid-cols-3")}>
+          {visibleTypes.map((type) => {
             const row = summary.find((item) => item.type === type) ?? { type, medianDays: null, p85Days: null, n: 0, lowConfidence: true };
             return <SummaryTile key={type} summary={row} durations={durations.filter((item) => item.type === type)} onShowTickets={onShowTickets} />;
           })}
@@ -138,7 +132,7 @@ export function FlowPendingCard({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium">Pending tickets, longest first</p>
               <div className="flex gap-1.5" role="group" aria-label="Filter by type">
-                {(["all", ...TYPES] as const).map((type) => (
+                {(["all", ...visibleTypes] as const).map((type) => (
                   <button
                     key={type}
                     type="button"
@@ -166,33 +160,17 @@ export function FlowPendingCard({
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => {
-                    const url = getWorkPackageUrl(settings?.instanceUrl, row.ticket.id);
+                    const url = ticketUrl(row.ticket.id);
                     const p85 = p85ByType.get(row.type);
                     const aboveP85 = p85 != null && row.pendingDays > p85;
                     return (
                       <TableRow
                         key={row.ticket.id}
                         className="flow-pending-card__row group/row cursor-pointer"
-                        onClick={(event) => {
-                          if ((event.target as HTMLElement).closest("a")) return;
-                          window.open(url, "_blank", "noopener,noreferrer");
-                        }}
+                        onClick={ticketRowClick(url)}
                       >
                         <TableCell className="max-w-0 w-[55%]">
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={row.ticket.subject}
-                            className="flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                          >
-                            <span className="shrink-0 font-mono text-xs text-muted-foreground group-hover/row:text-primary">#{row.ticket.id}</span>
-                            <span className="truncate group-hover/row:underline">{row.ticket.subject || "(no subject)"}</span>
-                            <Badge variant="outline" className="shrink-0 px-1.5 text-[10px] font-normal text-muted-foreground">
-                              {row.type}
-                            </Badge>
-                            <ExternalLink className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100" aria-hidden />
-                          </a>
+                          <TicketLink id={row.ticket.id} subject={row.ticket.subject || "(no subject)"} type={row.type} href={url} />
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{row.ticket.status}</TableCell>
                         <TableCell className="whitespace-nowrap">

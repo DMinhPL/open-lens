@@ -11,7 +11,7 @@ import {
 } from "@/core/domain/member-breakdown";
 import { computeStatusBreakdown } from "@/core/domain/stats";
 import { computeAllTypeRemaining } from "@/core/domain/workload-report";
-import { slicePercent } from "@/feature/dashboard/components/donut-percent";
+import { slicePercent } from "@/components/dashboard/donut-percent";
 import type { OpenProjectProjectMember, OpenProjectStatus, WorkPackage } from "@/core/domain/types";
 
 function wp(id: number, type: string, statusLabel: string, assignee: string): WorkPackage {

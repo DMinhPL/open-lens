@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 /**
  * Public facade for OpenProject data access. Every exported function here resolves
@@ -54,7 +55,7 @@ export async function getStatusHistoryForWorkPackages(
   // Outcomes are also counted for Task/Bug alone, so a User Story failure cannot mark the Task/Bug charts as failed (C6).
   const countOutcome = (wp: WorkPackage, kind: "empty" | "denied" | "failed" | "aborted") => {
     coverage[kind]++;
-    if (coverage.taskBug && (wp.type === "Task" || wp.type === "Bug")) coverage.taskBug[kind]++;
+    if (coverage.taskBug && (isDevWorkType(wp.type))) coverage.taskBug[kind]++;
   };
   const history = new Map<number, import("@/core/domain/types").StatusTransition[]>();
   const normalized = new Map<number, readonly NormalizedEvent[]>();

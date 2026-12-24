@@ -5,6 +5,7 @@ import type { DateRange, MemberReport, StatusHistoryById, WorkPackage } from "@/
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import { computeDeliveryReport, filterDeliveryReport } from "@/core/domain/delivery-report";
 import { computeQualityReport } from "@/core/domain/quality-report";
+import { devHandoffStatuses, isDevWorkType, toDevWorkType } from "@/core/domain/work-types";
 
 function actor(event: NormalizedEvent): string {
   return event.actor.state === "known" ? event.actor.name : event.actor.state === "unassigned" ? "unassigned" : "unknown";
@@ -20,15 +21,15 @@ export function computeMemberReport(
   asOf?: string,
 ): MemberReport {
   const scoped = workPackages.filter((wp) => (wp.assignee?.trim() || "Unassigned") === member);
-  const taskBugs = scoped.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const taskBugs = scoped.filter((wp) => isDevWorkType(wp.type));
   const flow = computeFlowReport(taskBugs, range, history, undefined, { asOf });
-  const items = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug").flatMap((wp) => (normalized.get(wp.id) ?? [])
+  const items = workPackages.filter((wp) => isDevWorkType(wp.type)).flatMap((wp) => (normalized.get(wp.id) ?? [])
     .filter((event) => {
       if (event.kind !== "status" || !isWithinDateRange(event.occurredAt, range)) return false;
       const status = (event.after ?? "").trim().toLowerCase();
-      return wp.type === "Bug" ? status === "resolved" : status === "developed" || status === "done";
+      return devHandoffStatuses(wp.type).includes(status);
     })
-    .map((event) => ({ id: wp.id, subject: wp.subject, type: wp.type as "Task" | "Bug", eventDate: event.occurredAt, ownerAtEvent: ownerAt(normalized.get(wp.id) ?? [], wp.id, event.occurredAt), actor: actor(event) }))
+    .map((event) => ({ id: wp.id, subject: wp.subject, type: toDevWorkType(wp.type)!, eventDate: event.occurredAt, ownerAtEvent: ownerAt(normalized.get(wp.id) ?? [], wp.id, event.occurredAt), actor: actor(event) }))
     .filter((item) => item.ownerAtEvent === member));
   const unique = [...new Map(items.map((item) => [item.id, item])).values()].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
   const delivery = computeDeliveryReport(workPackages, range, normalized);

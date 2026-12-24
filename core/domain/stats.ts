@@ -23,6 +23,7 @@ import { getDateRangeBounds, getTrendGranularity, isWithinDateRange } from "@/co
 import { addLocalDays, addLocalMonths, formatLocalDate, localDateLabel, startOfLocalDay } from "@/core/domain/local-time";
 import { isCompletedStatus, resolveCompletionDate } from "@/core/domain/completion";
 import { localWeekBuckets } from "@/core/domain/week-buckets";
+import { isDevWorkType, toDevWorkType } from "@/core/domain/work-types";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -219,22 +220,23 @@ export function computeTaskBugWorkload(
 ): TaskBugWorkloadEntry[] {
   const counts = new Map<string, TaskBugWorkloadEntry>();
   for (const key of initialKeys) {
-    if (key) counts.set(key, { key, taskCount: 0, bugCount: 0 });
+    if (key) counts.set(key, { key, taskCount: 0, bugCount: 0, feedbackCount: 0 });
   }
 
   for (const workPackage of workPackages) {
-    const type = workPackage.type.trim().toLowerCase();
-    if (type !== "task" && type !== "bug") continue;
+    const type = toDevWorkType(workPackage.type);
+    if (!type) continue;
 
     const key = workPackage[groupBy];
-    const entry = counts.get(key) ?? { key, taskCount: 0, bugCount: 0 };
-    if (type === "task") entry.taskCount += 1;
-    else entry.bugCount += 1;
+    const entry = counts.get(key) ?? { key, taskCount: 0, bugCount: 0, feedbackCount: 0 };
+    if (type === "Task") entry.taskCount += 1;
+    else if (type === "Bug") entry.bugCount += 1;
+    else entry.feedbackCount += 1;
     counts.set(key, entry);
   }
 
   return Array.from(counts.values()).sort(
-    (a, b) => b.taskCount + b.bugCount - (a.taskCount + a.bugCount) || a.key.localeCompare(b.key),
+    (a, b) => b.taskCount + b.bugCount + b.feedbackCount - (a.taskCount + a.bugCount + a.feedbackCount) || a.key.localeCompare(b.key),
   );
 }
 
@@ -339,7 +341,7 @@ export function computeWeeklyThroughput(
   history: StatusHistoryById = new Map(),
   now: Date = new Date(),
 ): ThroughputPoint[] {
-  const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const relevant = workPackages.filter((wp) => isDevWorkType(wp.type));
   return localWeekBuckets(range, now).map((week) => ({
     label: localDateLabel(week.start),
     date: week.start.toISOString(),
@@ -371,7 +373,7 @@ export function computeLeadTime(
   const points: CycleTimePoint[] = [];
   const exclusions: LeadTimeExclusions = { estimatedCompletion: 0, negativeDuration: 0 };
   for (const wp of workPackages) {
-    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) continue;
+    if (!isDevWorkType(wp.type) || !isWorkPackageCompleted(wp)) continue;
     const resolution = resolveCompletionDate(wp, history);
     if (!isWithinDateRange(resolution.at, range)) continue;
     if (resolution.source !== "history") { exclusions.estimatedCompletion++; continue; }
@@ -385,7 +387,7 @@ export function computeLeadTime(
 /** Task/Bug completed in the range whose completion date is estimated because there is no status history (C5). */
 export function countEstimatedCompletions(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById = new Map()): number {
   return workPackages.filter((wp) => {
-    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) return false;
+    if (!isDevWorkType(wp.type) || !isWorkPackageCompleted(wp)) return false;
     const resolution = resolveCompletionDate(wp, history);
     return resolution.source === "fallback" && isWithinDateRange(resolution.at, range);
   }).length;
@@ -396,7 +398,7 @@ export function computeCycleTime(workPackages: WorkPackage[], range: DateRange, 
   return workPackages
     .filter(
       (wp) =>
-        (wp.type === "Task" || wp.type === "Bug") &&
+        (isDevWorkType(wp.type)) &&
         isWorkPackageCompleted(wp) &&
         isWithinDateRange(resolveCompletionDate(wp, history).at, range),
     )
@@ -424,7 +426,7 @@ export function computeLifecycleCycleTime(workPackages: WorkPackage[], range: Da
   // excludedCount stays the total; the breakdown says why each ticket is missing (L1, L4).
   const exclusions: CycleTimeExclusions = { noObservedStart: 0, estimatedCompletion: 0, negativeDuration: 0 };
   for (const wp of workPackages) {
-    if ((wp.type !== "Task" && wp.type !== "Bug") || !isWorkPackageCompleted(wp)) continue;
+    if (!isDevWorkType(wp.type) || !isWorkPackageCompleted(wp)) continue;
     const resolution = resolveCompletionDate(wp, history);
     if (!isWithinDateRange(resolution.at, range)) continue;
     const startedAt = [...(history.get(wp.id) ?? [])]

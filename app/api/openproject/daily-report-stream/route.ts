@@ -4,6 +4,7 @@ import type { DailyReport, WorkPackage } from "@/core/domain/types";
 import { getProjectMembers, getStatuses, getStatusHistoryForWorkPackages, getWorkPackagesForProjectChunked } from "@/core/openproject/openproject-client";
 import { createSseResponse, createThrottle, jsonError } from "@/core/streaming/sse";
 import type { StreamFrame } from "@/core/streaming/types";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
       if (throttle() && !signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); }
     }, signal);
     latestReport ??= build();
-    const historyWorkPackages = accumulated.filter((wp) => ["task", "bug"].includes(wp.type.toLowerCase()));
+    const historyWorkPackages = accumulated.filter((wp) => isDevWorkType(wp.type));
     const result = await getStatusHistoryForWorkPackages(historyWorkPackages, statuses, signal, ({ coverage }) => {
       historyCoverage = { ...coverage, complete: coverage.loaded - coverage.empty, unsupported: 0, partial: coverage.total - coverage.loaded - coverage.failed - coverage.denied - coverage.aborted, terminal: coverage.failed + coverage.denied > 0 ? (coverage.loaded === 0 ? "error" : "partial") : coverage.loaded >= coverage.total ? "complete" : "partial" };
       if (!signal.aborted) send({ phase: "history", coverage, data: latestReport!, receivedCount: coverage.loaded, totalCount: coverage.total, done: false });

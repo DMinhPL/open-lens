@@ -1,4 +1,5 @@
 import { getCfdStage } from "@/core/domain/cfd-stages";
+import { isDevWorkType, toDevWorkType } from "@/core/domain/work-types";
 import { getStatusGroup, canBeOverdue, hasStatusMapping, type StatusGroup } from "@/core/domain/status-groups";
 import { toMemberTicketRef } from "@/core/domain/pm-stats";
 import { effectiveDeadline, formatLocalDate, localDateStart } from "@/core/domain/local-time";
@@ -35,7 +36,7 @@ const INCLUDED_GROUPS = new Set<StatusGroup>(["open", "pending", "inProgress", "
 function isPopulationItem(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): boolean {
   const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses);
   const type = wp.type.trim().toLowerCase();
-  return INCLUDED_GROUPS.has(group) && isMappedStatus(wp) && (type === "task" || type === "bug" || type === "user story");
+  return INCLUDED_GROUPS.has(group) && isMappedStatus(wp) && (isDevWorkType(type) || type === "user story");
 }
 
 function typeLabel(wp: WorkPackage): string {
@@ -101,8 +102,8 @@ export function computeAllTypeRemaining(workPackages: WorkPackage[], statuses: O
     if (!INCLUDED_GROUPS.has(group)) continue;
     const type = wp.type.trim().toLowerCase();
     const ticket = toMemberTicketRef(wp, statuses);
-    if (type === "task" || type === "bug" || type === "user story") {
-      const typeKey = type === "user story" ? "User Story" : type[0].toUpperCase() + type.slice(1);
+    if (isDevWorkType(type) || type === "user story") {
+      const typeKey = toDevWorkType(type) ?? "User Story";
       byType.set(typeKey, [...(byType.get(typeKey) ?? []), ticket]);
       const assignee = wp.assignee?.trim() || "Unassigned";
       byAssignee.set(assignee, [...(byAssignee.get(assignee) ?? []), ticket]);
@@ -132,7 +133,7 @@ export function computePriorityLoad(workPackages: WorkPackage[], statuses: OpenP
     const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses);
     if (!INCLUDED_GROUPS.has(group) || !isMappedStatus(wp)) continue;
     const normalizedType = wp.type.trim().toLowerCase();
-    if (normalizedType !== "task" && normalizedType !== "bug" && normalizedType !== "user story") continue;
+    if (!isDevWorkType(normalizedType) && normalizedType !== "user story") continue;
     const priority = wp.priorityLabel?.trim() || wp.priority?.trim() || "No priority";
     const type = wp.type.trim() || "Unknown";
     const bucket = deadlineBucket(effectiveDeadline(wp), asOf);

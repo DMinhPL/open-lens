@@ -4,6 +4,7 @@ import type { DateRange, StatusHistoryById, WorkPackage } from "@/core/domain/ty
 import { getProjectMembers, getStatuses, getStatusHistoryForWorkPackages, getWorkPackagesForProjectChunked } from "@/core/openproject/openproject-client";
 import { createSseResponse, createThrottle, jsonError } from "@/core/streaming/sse";
 import type { StreamFrame } from "@/core/streaming/types";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     let latestReport: ReturnType<typeof build> | undefined;
     await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); } }, signal);
     latestReport ??= build();
-    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug"), statuses, signal, (progress) => { if (!signal.aborted) send({ ...progress, data: latestReport!, receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false }); });
+    const result = await getStatusHistoryForWorkPackages(accumulated.filter((wp) => isDevWorkType(wp.type)), statuses, signal, (progress) => { if (!signal.aborted) send({ ...progress, data: latestReport!, receivedCount: progress.receivedCount, totalCount: progress.totalCount, done: false }); });
     history = result.history; normalized = result.normalized as typeof normalized; if (!signal.aborted) { latestReport = build(); send({ data: latestReport, receivedCount: accumulated.length, totalCount: accumulated.length, done: true }); }
   });
 }

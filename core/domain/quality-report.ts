@@ -5,6 +5,7 @@ import { cycleTimeDays, leadTimeDays, ownerAt } from "@/core/domain/lifecycle";
 import { isWithinDateRange } from "@/core/domain/date-range";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import type { DateRange, FlowHistoryCoverage, MemberTicketRef, QualityDecisionSummary, QualityReport, QualityReworkReport, StatusHistoryById, WorkPackage } from "@/core/domain/types";
+import { DEV_WORK_TYPE_KEYS, DEV_WORK_TYPES, isDevWorkType, toDevWorkType, type DevWorkType } from "@/core/domain/work-types";
 
 const REOPEN_WINDOW_DAYS = 14;
 const IMMATURE_QC_DAYS = 7;
@@ -16,7 +17,7 @@ function ticket(workPackage: WorkPackage): MemberTicketRef {
     type: workPackage.type,
     status: workPackage.statusLabel ?? workPackage.status,
     deadline: workPackage.derivedDueDate ?? workPackage.dueDate ?? null,
-    typeColumn: "bug",
+    typeColumn: DEV_WORK_TYPE_KEYS[toDevWorkType(workPackage.type) ?? "Bug"],
     statusColumn: "active",
     overdue: false,
   };
@@ -85,14 +86,14 @@ export function computeQualityReport(
     const tickets = resolved.filter(({ completion }) => {
       const d = new Date(completion.at).getTime(); const start = new Date(bucket.date).getTime();
       return d >= start && d < start + 7 * 24 * 60 * 60 * 1000;
-    }).map(({ wp }) => ticket(wp));
+    }).map(({ wp, completion }) => ({ ...ticket(wp), eventAt: completion.at }));
     return { label: bucket.label, date: bucket.date, partial: bucket.partial, count: tickets.length, tickets };
   });
   const lead = resolved.map(({ wp }) => leadTimeDays(wp, history).days).filter((days): days is number => days !== null);
   const cycle = resolved.map(({ wp }) => cycleTimeDays(wp, history, normalizedByTicket).days);
   const cycleValues = cycle.filter((days): days is number => days !== null);
   const reworkEvents = new Map<number, QualityReworkReport["items"][number]["returnEvents"]>();
-  for (const wp of workPackages.filter((candidate) => candidate.type === "Task" || candidate.type === "Bug")) {
+  for (const wp of workPackages.filter((candidate) => isDevWorkType(candidate.type))) {
     const events = [...(normalizedByTicket.get(wp.id) ?? [])].filter((event) => event.kind === "status").sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
     const firstQcAt = events.find((event) => getCfdStage(event.after ?? "") === "qc")?.occurredAt;
     const hadQc = firstQcAt !== undefined && isWithinDateRange(firstQcAt, range);
@@ -108,10 +109,10 @@ export function computeQualityReport(
     if (itemEvents.length) reworkEvents.set(wp.id, itemEvents);
   }
   const reworkItems = workPackages.filter((wp) => reworkEvents.has(wp.id)).map((wp) => ({ ...ticket(wp), returnEvents: reworkEvents.get(wp.id)! }));
-  const cohortCount = workPackages.filter((wp) => (wp.type === "Task" || wp.type === "Bug") && [...(normalizedByTicket.get(wp.id) ?? [])].some((event) => event.kind === "status" && getCfdStage(event.after ?? "") === "qc" && isWithinDateRange(event.occurredAt, range))).length;
+  const cohortCount = workPackages.filter((wp) => (isDevWorkType(wp.type)) && [...(normalizedByTicket.get(wp.id) ?? [])].some((event) => event.kind === "status" && getCfdStage(event.after ?? "") === "qc" && isWithinDateRange(event.occurredAt, range))).length;
   const diagnostics: string[] = [];
-  const decisionFor = (type: "Task" | "Bug" | "Total"): QualityDecisionSummary => {
-    const candidates = workPackages.filter((wp) => (type === "Total" || wp.type === type) && (wp.type === "Task" || wp.type === "Bug"));
+  const decisionFor = (type: DevWorkType | "Total"): QualityDecisionSummary => {
+    const candidates = workPackages.filter((wp) => (type === "Total" ? isDevWorkType(wp.type) : toDevWorkType(wp.type) === type));
     const passTickets: MemberTicketRef[] = [], returnTickets: MemberTicketRef[] = [], noDecisionTickets: MemberTicketRef[] = [], immatureTickets: MemberTicketRef[] = [];
     for (const wp of candidates) {
       const result = firstQcDecision(wp, statusEvents(wp, normalizedByTicket), range);
@@ -124,8 +125,8 @@ export function computeQualityReport(
     const decidedCount = passTickets.length + returnTickets.length;
     return { type, passCount: passTickets.length, returnCount: returnTickets.length, decidedCount, passRatePercent: decidedCount ? passTickets.length / decidedCount * 100 : null, returnRatePercent: decidedCount ? returnTickets.length / decidedCount * 100 : null, noDecisionCount: noDecisionTickets.length, immatureCount: immatureTickets.length, passTickets, returnTickets, noDecisionTickets, immatureTickets };
   };
-  const firstPass = { byType: [decisionFor("Task"), decisionFor("Bug"), decisionFor("Total")], diagnostics };
-  const reopenCandidates = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const firstPass = { byType: [...DEV_WORK_TYPES.map(decisionFor), decisionFor("Total")], diagnostics };
+  const reopenCandidates = workPackages.filter((wp) => isDevWorkType(wp.type));
   const completedTickets: MemberTicketRef[] = [], reopenedTickets: MemberTicketRef[] = [], immatureTickets: MemberTicketRef[] = [];
   const asOf = new Date(`${range.to}T23:59:59.999Z`).getTime();
   for (const wp of reopenCandidates) {

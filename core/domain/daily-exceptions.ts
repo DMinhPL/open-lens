@@ -4,6 +4,7 @@ import { localDateStart, addLocalDays } from "@/core/domain/local-time";
 import { effectiveDeadlineAt as deadlineAt, stageAge, stageTransitions } from "@/core/domain/lifecycle";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import type { OpenProjectStatus, StatusHistoryById, WorkPackage } from "@/core/domain/types";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 export const NO_MOVEMENT_THRESHOLD_DAYS = 3;
 
@@ -53,7 +54,7 @@ export function newlyOverdue(
   const items: NewlyOverdueException[] = [];
   let notCovered = 0;
   for (const wp of workPackages) {
-    if (!["task", "bug"].includes(wp.type.trim().toLowerCase())) continue;
+    if (!isDevWorkType(wp.type)) continue;
     const transitions = history.get(wp.id);
     if (!transitions?.length) { notCovered++; continue; }
     const events = eventsFor(normalizedByTicket, wp.id);
@@ -81,7 +82,7 @@ export function noStatusMovement(
   const items: NoStatusMovementException[] = [];
   let notCovered = 0;
   for (const wp of workPackages) {
-    if (!["task", "bug"].includes(wp.type.trim().toLowerCase())) continue;
+    if (!isDevWorkType(wp.type)) continue;
     const events = eventsFor(normalizedByTicket, wp.id);
     const statusEvents = events.filter((event) => event.kind === "status");
     if (!statusEvents.length) { notCovered++; continue; }

@@ -12,17 +12,10 @@ import { getTypeBadgeStyle } from "@/core/colors/type-colors";
 import { formatDateDDMMYYYY, cn } from "@/core/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SearchableMultiSelect } from "@/components/ui/searchable-select";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { OpenProjectStatus, WorkPackage } from "@/core/domain/types";
-import { ChevronDownIcon } from "lucide-react";
 import {
   DAY_WIDTH_PX,
   TASK_COLUMN_WIDTH_PX,
@@ -94,20 +87,6 @@ export default function GanttPage() {
 
 
 
-  function toggleStatus(value: string, checked: boolean) {
-    setSelectedStatuses((previous) =>
-      checked ? [...previous, value] : previous.filter((status) => status !== value),
-    );
-  }
-
-
-
-  function toggleType(value: string, checked: boolean) {
-    setSelectedTypes((previous) =>
-      checked ? [...previous, value] : previous.filter((type) => type !== value),
-    );
-  }
-
   if (error) {
     return <p className="gantt-page__error text-sm text-destructive">Failed to load data: {error}</p>;
   }
@@ -121,68 +100,30 @@ export default function GanttPage() {
           onChange={(e) => setSearch(e.target.value)}
           className="gantt-search-input max-w-xs"
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gantt-status-filter w-44 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
-              aria-label="Filter by status"
-            >
-              <span className="gantt-page__filter-label min-w-0 truncate">
-                {selectedStatuses.length === 0
-                  ? "All statuses"
-                  : selectedStatuses.length === 1
-                    ? selectedStatuses[0]
-                    : `${selectedStatuses.length} statuses`}
-              </span>
-              <ChevronDownIcon className="gantt-page__filter-icon pointer-events-none size-4 shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {statusOptions.map((s) => (
-              <DropdownMenuCheckboxItem
-                key={s}
-                checked={selectedStatuses.includes(s)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => toggleStatus(s, checked)}
-              >
-                {s}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gantt-type-filter w-44 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
-              aria-label="Filter by type"
-            >
-              <span className="gantt-page__filter-label min-w-0 truncate">
-                {selectedTypes.length === 0
-                  ? "All types"
-                  : selectedTypes.length === 1
-                    ? selectedTypes[0]
-                    : `${selectedTypes.length} types`}
-              </span>
-              <ChevronDownIcon className="gantt-page__filter-icon pointer-events-none size-4 shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {typeOptions.map((type) => (
-              <DropdownMenuCheckboxItem
-                key={type}
-                checked={selectedTypes.includes(type)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => toggleType(type, checked)}
-              >
-                {type}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <SearchableMultiSelect
+          size="sm"
+          className="gantt-status-filter w-44"
+          aria-label="Filter by status"
+          values={selectedStatuses}
+          onValuesChange={setSelectedStatuses}
+          options={statusOptions.map((status) => ({ value: status, label: status }))}
+          placeholder="All statuses"
+          label={selectedStatuses.length > 1 ? `${selectedStatuses.length} statuses` : undefined}
+          searchPlaceholder="Search statuses…"
+          emptyText="No statuses found."
+        />
+        <SearchableMultiSelect
+          size="sm"
+          className="gantt-type-filter w-44"
+          aria-label="Filter by type"
+          values={selectedTypes}
+          onValuesChange={setSelectedTypes}
+          options={typeOptions.map((type) => ({ value: type, label: type }))}
+          placeholder="All types"
+          label={selectedTypes.length > 1 ? `${selectedTypes.length} types` : undefined}
+          searchPlaceholder="Search types…"
+          emptyText="No types found."
+        />
         <GanttLegend />
         <span className="gantt-count-label ml-auto text-sm text-muted-foreground">{countLabel}</span>
       </div>

@@ -67,7 +67,7 @@ export function ThroughputChart({ title, data, coverage }: ThroughputChartProps)
         <CardAction className="throughput-chart__help-action">
           <ChartHelpDialog
             title="Weekly throughput"
-            description="Shows how many Tasks and Bugs were completed in each calendar week."
+            description="Shows how many Tasks, Bugs and Feedback were completed in each calendar week."
           >
             <div className="throughput-chart__help-text space-y-2 text-sm text-muted-foreground">
               <p>

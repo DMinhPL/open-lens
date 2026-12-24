@@ -37,14 +37,15 @@ function wp(assignee: string, type: string, statusLabel: string): WorkPackage {
   } as unknown as WorkPackage;
 }
 
-// Duy: one Task per status, one Bug in progress, and a User Story (never counted).
+// Duy: one Task per status, one Bug and one Feedback in progress, and a User Story (never counted).
 const workPackages = [
   ...STATUS_NAMES.map((status) => wp("Duy", "Task", status)),
   wp("Duy", "Bug", "In Progress"),
+  wp("Duy", "Feedback", "In Progress"),
   wp("Duy", "User Story", "In Progress"),
   wp("Idle", "Task", "Done"),
 ];
-const EXPECTED: TaskBugWorkloadEntry[] = [{ key: "Duy", taskCount: 5, bugCount: 1 }]; // Open, New, Pending, In Progress, Reopen + 1 Bug
+const EXPECTED: TaskBugWorkloadEntry[] = [{ key: "Duy", taskCount: 5, bugCount: 1, feedbackCount: 1 }]; // Open, New, Pending, In Progress, Reopen + 1 Bug + 1 Feedback
 
 let failures = 0;
 function expect(label: string, actual: unknown, expected: unknown) {
@@ -55,17 +56,18 @@ function expect(label: string, actual: unknown, expected: unknown) {
 
 /** Counts only, so the comparison ignores the attached ticket lists. */
 const countsOf = (entries: TaskBugWorkloadEntry[]) =>
-  entries.map(({ key, taskCount, bugCount }) => ({ key, taskCount, bugCount }));
+  entries.map(({ key, taskCount, bugCount, feedbackCount }) => ({ key, taskCount, bugCount, feedbackCount }));
 
 /** Click-through: each bar segment's ticket list must hold exactly the tickets it counts. */
 function expectTicketListsMatch(label: string, entries: TaskBugWorkloadEntry[]) {
   for (const entry of entries) {
     const tickets = entry.tickets ?? [];
-    expect(`${label} ${entry.key}: ticket lists match the Task and Bug segments`, {
+    expect(`${label} ${entry.key}: ticket lists match the Task, Bug and Feedback segments`, {
       task: tickets.filter((t) => t.typeColumn === "task").length,
       bug: tickets.filter((t) => t.typeColumn === "bug").length,
+      feedback: tickets.filter((t) => t.typeColumn === "feedback").length,
       allUnfinished: tickets.every((t) => t.statusColumn === "open" || t.statusColumn === "pending" || t.statusColumn === "active"),
-    }, { task: entry.taskCount, bug: entry.bugCount, allUnfinished: true });
+    }, { task: entry.taskCount, bug: entry.bugCount, feedback: entry.feedbackCount, allUnfinished: true });
   }
 }
 

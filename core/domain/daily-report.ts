@@ -6,6 +6,7 @@ import type { NormalizedEvent } from "@/core/domain/normalized-event";
 import type { StatusHistoryById } from "@/core/domain/types";
 import { extractDailyEvents, extractDailyTimeline, type DailyEvent } from "@/core/domain/daily-events";
 import { newlyOverdue, noStatusMovement } from "@/core/domain/daily-exceptions";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 function ticket(wp: WorkPackage, actor?: DailyEvent, extra: Partial<DailyReportTicket> = {}): DailyReportTicket {
   return { id: wp.id, subject: wp.subject, type: wp.type, status: wp.statusLabel ?? wp.status, assignee: wp.assignee, deadline: effectiveDeadline(wp), actor: actor?.actor, ...extra };
@@ -43,7 +44,7 @@ export function computeDailyReport(
   const nextStart = addLocalDays(start, 1);
   const nextDate = formatLocalDate(nextStart);
   const scoped = distinct(workPackages).filter((wp) => !assignee || wp.assignee === assignee);
-  const development = scoped.filter((wp) => ["task", "bug"].includes(wp.type.trim().toLowerCase()) && isOpenDevelopmentWork(wp, statuses));
+  const development = scoped.filter((wp) => isDevWorkType(wp.type) && isOpenDevelopmentWork(wp, statuses));
   const mapped = scoped.filter((wp) => { const group = getStatusGroup(wp.statusLabel ?? wp.status, statuses); return ["open", "pending", "inProgress", "review"].includes(group); });
   const due = (date: string) => development.filter((wp) => effectiveDeadline(wp) === date);
   const overdue = development.filter((wp) => {
@@ -55,7 +56,7 @@ export function computeDailyReport(
   const tomorrow = formatLocalDate(nextStart);
   const created = scoped.filter((wp) => inDay(wp.createdAt, start, nextStart));
   const dueToday = due(today), dueTomorrow = due(tomorrow);
-  const eventScoped = scoped.filter((wp) => ["task", "bug"].includes(wp.type.trim().toLowerCase()));
+  const eventScoped = scoped.filter((wp) => isDevWorkType(wp.type));
   const dailyEvents = extractDailyEvents(eventScoped, normalizedByTicket, { from: selectedDate, to: nextDate }, history);
   const timeline = extractDailyTimeline(eventScoped, normalizedByTicket, { from: selectedDate, to: nextDate });
   const sevenDay: DailySevenDay[] = Array.from({ length: 7 }, (_, index) => {

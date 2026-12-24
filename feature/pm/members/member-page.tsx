@@ -8,19 +8,31 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
 import { StreamStatus } from "@/components/streaming/stream-status";
 import { formatDeliveryRate } from "@/core/domain/delivery-report";
+import { SectionSkeleton } from "@/feature/pm/components/section-skeleton";
+import { ReportNotice } from "@/feature/pm/components/report-notices";
 
 export default function MemberPage({ member }: { member: string }) {
   const { mode } = useMode(); const { project, projects, dateRange } = useFilters(); const [selection, setSelection] = useState<MemberTicketsSelection | null>(null);
   const projectId = project === "all" ? null : Number(project); const query = mode === "manager" && projectId && projectId > 0 ? { projectId, member, range: dateRange } : null;
   const state = useMemberReportStream(query); const report = state.report;
-  if (mode !== "manager") return <Card className="member-page__notice"><CardContent className="member-page__notice-content pt-6" role="alert">Member detail is available only in Manager mode.</CardContent></Card>;
-  if (!projectId || !Number.isSafeInteger(projectId) || projectId <= 0) return <Card className="member-page__notice"><CardContent className="member-page__notice-content pt-6" role="alert">Select a project to view member detail.</CardContent></Card>;
+  if (mode !== "manager") return <ReportNotice className="member-page__notice">Member detail is available only in Manager mode.</ReportNotice>;
+  if (!projectId || !Number.isSafeInteger(projectId) || projectId <= 0) return <ReportNotice className="member-page__notice">Select a project to view member detail.</ReportNotice>;
   if (state.error && !report) return <StreamStatus pageClassName="member-page__status" {...state} initialErrorLabel="Member not found or unavailable" />;
   const flow = report?.flow;
   const unit = (value: string, population: string) => <p className="member-page__unit text-xs text-muted-foreground">Unit: {value}; population: {population}; window: {dateRange.from} to {dateRange.to}.</p>;
   const agingTickets = flow?.aging.filter((ticket) => ticket.assignee === member) ?? [];
+  const header = <div className="member-page__header"><h1 className="member-page__title text-xl font-semibold">Member detail: {member}</h1><p className="member-page__project-name text-sm text-muted-foreground">{projects.find((item) => item.id === projectId)?.name ?? "Selected project"}</p></div>;
+  // Nothing streamed yet: skeletons in the page's shape, not "Loading..." text or zeros.
+  if (!report) return <div className="member-page flex flex-col gap-4" aria-busy="true"><StreamStatus pageClassName="member-page__status" {...state} updatingLabel="Updating member detail" />
+    {header}
+    <div className="member-page__stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{["WIP", "aging", "cycle time", "throughput"].map((label) => <SectionSkeleton key={label} body="stat" label={`Loading ${label}`} />)}</div>
+    <SectionSkeleton body="panels" rows={3} label="Loading stage age and time in Pending" />
+    <SectionSkeleton body="rows" rows={3} label="Loading throughput by week" />
+    <div className="member-page__section-grid grid gap-4 lg:grid-cols-2"><SectionSkeleton body="rows" rows={2} label="Loading on-time delivery" /><SectionSkeleton body="rows" rows={2} label="Loading deadline slippage" /></div>
+    <div className="member-page__section-grid grid gap-4 lg:grid-cols-2"><SectionSkeleton body="rows" rows={2} label="Loading quality cohorts" /></div>
+  </div>;
   return <div className="member-page flex flex-col gap-4" aria-busy={state.isLoading || (!!report && !state.isComplete && !state.error)}><StreamStatus pageClassName="member-page__status" {...state} updatingLabel="Updating member detail" />
-    <div className="member-page__header"><h1 className="member-page__title text-xl font-semibold">Member detail: {member}</h1><p className="member-page__project-name text-sm text-muted-foreground">{projects.find((item) => item.id === projectId)?.name ?? "Selected project"}</p></div>
+    {header}
     <div className="member-page__stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Card className="member-page__card"><CardHeader className="member-page__card-header"><CardTitle className="member-page__card-title text-sm">Current WIP</CardTitle></CardHeader><CardContent className="member-page__card-content"><div className="member-page__stat-value text-3xl font-semibold">{flow?.currentWip ?? "Loading..."}</div>{unit("tickets", "Task/Bug")}</CardContent></Card>
       <Card className="member-page__card"><CardHeader className="member-page__card-header"><CardTitle className="member-page__card-title text-sm">Aging (7 / 14 days)</CardTitle></CardHeader><CardContent className="member-page__card-content"><div className="member-page__stat-value text-3xl font-semibold">{agingTickets.filter((x) => (x.stageAgeDays ?? 0) >= 14).length} / {agingTickets.filter((x) => (x.stageAgeDays ?? 0) >= 7 && (x.stageAgeDays ?? 0) < 14).length}</div>{unit("tickets", "Task/Bug")}</CardContent></Card>

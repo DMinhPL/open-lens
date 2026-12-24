@@ -142,8 +142,8 @@ export function CycleTimeChart({ title, data, coverage, metric = "lead", exclude
         <CardDescription className="cycle-time-chart__description">{METRIC_DESCRIPTION[metric]}</CardDescription>
         <CardAction className="cycle-time-chart__help-action">
           <ChartHelpDialog
-            title={`Task and Bug ${metricLabel.toLowerCase()}`}
-            description={`Plots each completed Task or Bug by completion date and ${metricLabel.toLowerCase()}.`}
+            title={`Task, Bug and Feedback ${metricLabel.toLowerCase()}`}
+            description={`Plots each completed Task, Bug or Feedback by completion date and ${metricLabel.toLowerCase()}.`}
           >
             <div className="cycle-time-chart__help-body space-y-2 text-sm text-muted-foreground">
               <p>Each point is one ticket. Higher points took more calendar days.</p>

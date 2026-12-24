@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { Doughnut } from "react-chartjs-2";
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { slicePercent } from "@/feature/dashboard/components/donut-percent";
+import { slicePercent } from "@/components/dashboard/donut-percent";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { useAppSelector } from "@/core/store/hooks";
 import { buildStatusColorMap, getStatusColor } from "@/core/colors/status-colors";

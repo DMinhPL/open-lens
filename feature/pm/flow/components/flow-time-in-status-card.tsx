@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Flow Analytics → Time in status: how long Tasks and Bugs *stay* in each stage (residence time).
+ * Flow Analytics → Time in status: how long Tasks, Bugs and Feedback *stay* in each stage (residence time).
  * It is calendar time, not effort: nights, weekends and waiting all count. Values come from
  * `stageResidence` (all visits to a stage added up, clipped to the selected range, open stays
  * counted up to "as of") summarised per type with nearest-rank P50/P85.
@@ -10,16 +10,20 @@
  * the pale part continues to P85.
  */
 import { Clock, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CFD_STAGES, type CfdStage } from "@/core/domain/cfd-stages";
 import { LOW_CONFIDENCE_SAMPLE_SIZE } from "@/core/domain/flow-report";
 import type { FlowResidenceSummary } from "@/core/domain/types";
 import { cn } from "@/core/utils";
+import { DEV_WORK_TYPES } from "@/core/domain/work-types";
+import { LowSampleBadge } from "@/feature/pm/components/low-sample-badge";
+import { formatDays } from "@/feature/pm/report-format";
 import { FlowSectionHelp } from "./flow-help";
-import { TicketCountButton, type ShowTickets } from "./ticket-count-button";
+import { TicketCountButton, type ShowTickets } from "@/feature/pm/components/ticket-count-button";
 
-const TYPES = ["Task", "Bug"] as const;
+const TYPES = DEV_WORK_TYPES;
+/** Task and Bug always get a panel; Feedback only when it has data, so most projects do not show an empty third panel. */
+const ALWAYS_SHOWN = new Set<string>(["Task", "Bug"]);
 const STAGE_INFO = new Map(CFD_STAGES.map((stage, index) => [stage.key as CfdStage, { ...stage, order: index }]));
 
 /** What staying in each stage usually means, so the numbers read as waiting/working, not effort. */
@@ -29,10 +33,6 @@ const STAGE_HINT: Partial<Record<CfdStage, string>> = {
   inProgress: "Being built or reworked",
   qc: "Waiting for or under review",
 };
-
-function formatDays(days: number | null): string {
-  return days === null ? "—" : `${days} d`;
-}
 
 function TypePanel({
   type,
@@ -75,13 +75,7 @@ function TypePanel({
                 </span>
                 <span className="flow-time-in-status__sample flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                   {row.lowConfidence && !empty ? (
-                    <Badge
-                      variant="outline"
-                      className="flow-time-in-status__low-sample border-amber-500/30 bg-amber-500/10 px-1.5 text-[10px] font-normal text-amber-700 dark:text-amber-300"
-                      title={`Fewer than ${LOW_CONFIDENCE_SAMPLE_SIZE} tickets: treat these numbers as a rough hint.`}
-                    >
-                      Low sample
-                    </Badge>
+                    <LowSampleBadge className="flow-time-in-status__low-sample" />
                   ) : null}
                   <TicketCountButton
                     tickets={row.tickets ?? []}
@@ -139,6 +133,7 @@ function TypePanel({
 }
 
 export function FlowTimeInStatusCard({ rows, onShowTickets }: Readonly<{ rows: FlowResidenceSummary[]; onShowTickets: ShowTickets }>) {
+  const visibleTypes = TYPES.filter((type) => ALWAYS_SHOWN.has(type) || rows.some((row) => row.type === type && row.n > 0));
   const scale = Math.max(1, ...rows.map((row) => row.p85Days ?? row.medianDays ?? 0));
   return (
     <Card className="flow-time-in-status flow-page__time-in-status-card">
@@ -152,7 +147,7 @@ export function FlowTimeInStatusCard({ rows, onShowTickets }: Readonly<{ rows: F
             <FlowSectionHelp topic="timeInStatus" />
           </div>
           <CardDescription className="flow-time-in-status__description text-xs">
-            How long Tasks and Bugs stay in each stage, so you can see where work waits the longest.
+            How long Tasks, Bugs and Feedback stay in each stage, so you can see where work waits the longest.
           </CardDescription>
         </div>
         <div className="flow-time-in-status__callout flex gap-2.5 rounded-md border border-sky-500/30 bg-sky-500/5 p-3 text-xs">
@@ -172,8 +167,8 @@ export function FlowTimeInStatusCard({ rows, onShowTickets }: Readonly<{ rows: F
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">No status history in this range.</p>
         ) : (
-          <div className="flow-time-in-status__panels grid gap-4 lg:grid-cols-2">
-            {TYPES.map((type) => (
+          <div className={cn("flow-time-in-status__panels grid gap-4 lg:grid-cols-2", visibleTypes.length > 2 && "xl:grid-cols-3")}>
+            {visibleTypes.map((type) => (
               <TypePanel key={type} type={type} rows={rows.filter((row) => row.type === type)} scale={scale} onShowTickets={onShowTickets} />
             ))}
           </div>

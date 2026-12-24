@@ -34,6 +34,7 @@ export function breakdownTotals(members: MemberWorkloadStat[]): MemberWorkloadSt
     memberName: ALL_MEMBERS_LABEL,
     taskCount: 0,
     bugCount: 0,
+    feedbackCount: 0,
     otherTypeCount: 0,
     openCount: 0,
     pendingCount: 0,
@@ -47,6 +48,7 @@ export function breakdownTotals(members: MemberWorkloadStat[]): MemberWorkloadSt
   for (const member of members) {
     total.taskCount += member.taskCount;
     total.bugCount += member.bugCount;
+    total.feedbackCount += member.feedbackCount;
     total.otherTypeCount += member.otherTypeCount;
     total.openCount += member.openCount;
     total.pendingCount += member.pendingCount;

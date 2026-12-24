@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Dialog,
   DialogContent,
@@ -365,24 +365,20 @@ export default function WorkflowInstructionsPage() {
                     <Label htmlFor="ticketAssignedTo" className="workflow-instructions-page__label flex items-center gap-1.5 text-muted-foreground">
                       <User className="size-3.5" /> Assigned to
                     </Label>
-                    <Select
+                    <SearchableSelect
+                      id="ticketAssignedTo"
+                      className="workflow-instructions-page__select-trigger w-full"
+                      contentClassName="workflow-instructions-page__select-content"
                       value={selectedTicket.assignedTo}
                       onValueChange={(value) => updateTicket(selectedTicketIndex, { assignedTo: value })}
-                    >
-                      <SelectTrigger id="ticketAssignedTo" className="workflow-instructions-page__select-trigger w-full">
-                        <SelectValue placeholder="Select a receiver" />
-                      </SelectTrigger>
-                      <SelectContent className="workflow-instructions-page__select-content">
-                        {(receivers.includes(selectedTicket.assignedTo)
-                          ? receivers
-                          : [selectedTicket.assignedTo, ...receivers]
-                        ).map((receiver) => (
-                          <SelectItem key={receiver} value={receiver} className="workflow-instructions-page__select-item">
-                            {receiver}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      options={(receivers.includes(selectedTicket.assignedTo)
+                        ? receivers
+                        : [selectedTicket.assignedTo, ...receivers]
+                      ).map((receiver) => ({ value: receiver, label: receiver }))}
+                      placeholder="Select a receiver"
+                      searchPlaceholder="Search people…"
+                      emptyText="No one found."
+                    />
                   </div>
 
                   <div className="workflow-instructions-page__field workflow-instructions-page__field--deadline flex flex-col gap-2">

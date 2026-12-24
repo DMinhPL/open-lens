@@ -95,11 +95,11 @@ export function BurnupChart({ title, data, coverage }: BurnupChartProps) {
         {coverage ? <CoverageNote coverage={coverage} /> : null}
         <CardAction className="burnup-chart__help-action">
           <ChartHelpDialog
-            title="Task and Bug burnup"
-            description="Compares cumulative completed work with the total Task and Bug scope."
+            title="Task, Bug and Feedback burnup"
+            description="Compares cumulative completed work with the total Task, Bug and Feedback scope."
           >
             <div className="burnup-chart__help-body space-y-2 text-sm text-muted-foreground">
-              <p><strong className="burnup-chart__help-term text-foreground">Total scope</strong> increases when Tasks or Bugs are added.</p>
+              <p><strong className="burnup-chart__help-term text-foreground">Total scope</strong> increases when Tasks, Bugs or Feedback are added.</p>
               <p><strong className="burnup-chart__help-term text-foreground">Completed</strong> is how many of those tickets were in a completed status (Developed, Done, Confirmed or Closed) at the end of each day. It drops if a ticket is reopened.</p>
               <p>The gap between the lines is remaining scope. A narrowing gap indicates convergence toward completion.</p>
               <p>Each point is the end of that day, from status history. The last point is today, so it is still partial.</p>

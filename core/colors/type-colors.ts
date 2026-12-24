@@ -4,6 +4,7 @@ import { CHART_CATEGORICAL, CHART_COLORS } from "@/core/colors/chart-theme";
 export const TYPE_BADGE_STYLES: Record<string, string> = {
   task: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300",
   bug: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300",
+  feedback: "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300",
   "user story":
     "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
   story:
@@ -45,6 +46,7 @@ export function getTypeBadgeStyle(type: string): string {
 export const TYPE_COLOR_HEX: Record<string, string> = {
   task: CHART_COLORS.blue,
   bug: CHART_COLORS.red,
+  feedback: CHART_COLORS.teal,
   "user story": CHART_COLORS.yellow,
   story: CHART_COLORS.yellow,
   feature: CHART_COLORS.aqua,

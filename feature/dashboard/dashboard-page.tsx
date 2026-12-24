@@ -15,12 +15,12 @@ import {
   countStuckTickets,
   countCompletedSince,
 } from "@/core/domain/stats";
-import { StatCard } from "@/feature/dashboard/components/stat-card";
-import { TrendChart } from "@/feature/dashboard/components/trend-chart";
-import { BurnupChart } from "@/feature/dashboard/components/burnup-chart";
-import { CfdChart } from "@/feature/dashboard/components/cfd-chart";
-import { StatusDonut } from "@/feature/dashboard/components/status-donut";
-import { TypeDonut } from "@/feature/dashboard/components/type-donut";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { TrendChart } from "@/components/dashboard/trend-chart";
+import { BurnupChart } from "@/components/dashboard/burnup-chart";
+import { CfdChart } from "@/components/dashboard/cfd-chart";
+import { StatusDonut } from "@/components/dashboard/status-donut";
+import { TypeDonut } from "@/components/dashboard/type-donut";
 import { DailyTypeTrendChart } from "@/feature/dashboard/components/daily-type-trend-chart";
 import { TypeThroughputChart } from "@/feature/dashboard/components/type-throughput-chart";
 import { StuckTicketsList } from "@/feature/dashboard/components/stuck-tickets-list";
@@ -124,7 +124,7 @@ export default function DashboardPage() {
   const rangeLabel = formatDateRangeLabel(dateRange);
   const trendTitle = TREND_TITLES[getTrendGranularity(dateRange)];
   const throughputTitle = `Created vs completed by type (${rangeLabel})`;
-  const burnupTitle = `Task & Bug burnup (${rangeLabel})`;
+  const burnupTitle = `Task, Bug & Feedback burnup (${rangeLabel})`;
   const cfdTitle = `Cumulative flow (${rangeLabel})`;
 
   if (error) {

@@ -1,3 +1,4 @@
+import type { DevWorkType, DevWorkTypeKey } from "@/core/domain/work-types";
 import type { CfdStage } from "@/core/domain/cfd-stages";
 import type { WorkPackagePrincipals } from "@/core/domain/identity";
 export type WorkPackageStatus =
@@ -140,7 +141,7 @@ export interface FlowAgingRow extends MemberTicketRef {
 }
 export interface FlowResidenceSummary {
   stage: CfdStage;
-  type: "Task" | "Bug";
+  type: DevWorkType;
   medianDays: number | null;
   p85Days: number | null;
   n: number;
@@ -153,12 +154,12 @@ export interface FlowResidenceSummary {
 
 export interface FlowPendingDuration {
   ticket: MemberTicketRef;
-  type: "Task" | "Bug";
+  type: DevWorkType;
   pendingDays: number;
 }
 
 export interface FlowPendingSummary {
-  type: "Task" | "Bug";
+  type: DevWorkType;
   medianDays: number | null;
   p85Days: number | null;
   n: number;
@@ -254,7 +255,7 @@ export interface QualityReworkReport {
 }
 
 export interface QualityDecisionSummary {
-  type: "Task" | "Bug" | "Total";
+  type: DevWorkType | "Total";
   passCount: number;
   returnCount: number;
   decidedCount: number;
@@ -309,6 +310,7 @@ export interface TaskBugWorkloadEntry {
   key: string;
   taskCount: number;
   bugCount: number;
+  feedbackCount: number;
   /** The tickets behind the bar, so a click can list them. Set by `computeOpenTaskBugWorkload`. */
   tickets?: MemberTicketRef[];
 }
@@ -371,9 +373,10 @@ export interface ProjectWorkloadResponse {
 export interface MemberWorkloadStat {
   memberId: number; // 0 for an assignee with no matching project membership (e.g. left the team)
   memberName: string;
-  // By type: taskCount + bugCount + otherTypeCount = totalCount.
+  // By type: taskCount + bugCount + feedbackCount + otherTypeCount = totalCount.
   taskCount: number;
   bugCount: number;
+  feedbackCount: number;
   otherTypeCount: number; // User Story, Epic, ...
   // By status group (see core/domain/status-groups.ts): these five add up to totalCount.
   openCount: number; // not started: Open, New, and User Stories in specification
@@ -390,7 +393,7 @@ export interface MemberWorkloadStat {
 export interface MemberThroughputItem {
   id: number;
   subject: string;
-  type: "Task" | "Bug" | "User Story";
+  type: DevWorkType | "User Story";
   eventDate: string;
   ownerAtEvent: string;
   actor: string;
@@ -422,7 +425,7 @@ export interface MemberTicketRef {
   type: string;
   status: string;
   deadline: string | null; // Release Dev Date, or the due date when that is empty
-  typeColumn: "task" | "bug" | "other";
+  typeColumn: DevWorkTypeKey | "other";
   statusColumn: "open" | "pending" | "active" | "done" | "cancelled";
   overdue: boolean;
   /** When the event that put the ticket in this list happened (e.g. created, completed); ISO time. Only event-based lists set it. */

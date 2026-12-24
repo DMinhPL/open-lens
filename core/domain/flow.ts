@@ -2,6 +2,7 @@ import { CFD_STAGES, getCfdStage, type CfdStage } from "@/core/domain/cfd-stages
 import type { DateRange, StatusHistoryById, WorkPackage } from "@/core/domain/types";
 import { getDateRangeBounds } from "@/core/domain/date-range";
 import { addLocalDays, startOfLocalDay } from "@/core/domain/local-time";
+import { isDevWorkType } from "@/core/domain/work-types";
 
 function addDays(date: Date, days: number): Date {
   return addLocalDays(date, days);
@@ -44,7 +45,7 @@ export function flowStageOn(wp: WorkPackage, dayEnd: Date, history: StatusHistor
 }
 
 export function computeFlowSnapshots(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById) {
-  const relevant = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const relevant = workPackages.filter((wp) => isDevWorkType(wp.type));
   return daysInRange(range).map((day) => {
     const dayEnd = addDays(day, 1);
     const counts = Object.fromEntries(CFD_STAGES.map((stage) => [stage.key, 0])) as Record<CfdStage, number>;

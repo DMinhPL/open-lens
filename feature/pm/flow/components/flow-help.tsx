@@ -6,56 +6,10 @@
  * update the matching text here. Every dialog uses the same four parts so they read alike:
  * what it shows → how it is calculated → how to read it → good to know.
  *
- * The cycle-time chart has its own help (feature/dashboard/components/cycle-time-chart.tsx).
+ * The cycle-time chart has its own help (feature/pm/components/cycle-time-chart.tsx).
  */
-import type { ReactNode } from "react";
-import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { AGING_CRITICAL_DAYS, AGING_WARNING_DAYS, LOW_CONFIDENCE_SAMPLE_SIZE } from "@/core/domain/flow-report";
-
-type HelpContent = {
-  title: string;
-  description: string;
-  how: ReactNode[];
-  read?: ReactNode[];
-  notes?: ReactNode[];
-};
-
-function HelpList({ heading, items }: Readonly<{ heading: string; items?: ReactNode[] }>) {
-  if (!items?.length) return null;
-  return (
-    <section className="flow-help__section space-y-1.5">
-      <h3 className="flow-help__heading text-xs font-semibold uppercase tracking-wide text-foreground">{heading}</h3>
-      <ul className="flow-help__list list-disc space-y-1 pl-5">
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function FlowHelp({ title, description, how, read, notes }: Readonly<HelpContent>) {
-  return (
-    <ChartHelpDialog title={title} description={description}>
-      <div className="flow-help space-y-4 text-sm text-muted-foreground">
-        <HelpList heading="How it is calculated" items={how} />
-        <HelpList heading="How to read it" items={read} />
-        {notes?.length ? (
-          <div className="flow-help__notes rounded-md bg-muted p-3 text-xs">
-            <p className="mb-1 font-medium text-foreground">Good to know</p>
-            <ul className="list-disc space-y-1 pl-4">
-              {notes.map((note, index) => (
-                <li key={index}>{note}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-    </ChartHelpDialog>
-  );
-}
-
-const B = ({ children }: Readonly<{ children: ReactNode }>) => <span className="font-medium text-foreground">{children}</span>;
+import { HelpEm as B, SectionHelp, type SectionHelpContent as HelpContent } from "@/feature/pm/components/section-help";
 
 const STARTED = (
   <>
@@ -66,7 +20,7 @@ const STARTED = (
 const HELP = {
   currentWip: {
     title: "Current WIP",
-    description: "Tasks and Bugs that have been started and are not finished yet, right now.",
+    description: "Tasks, Bugs and Feedback that have been started and are not finished yet, right now.",
     how: [
       STARTED,
       <>
@@ -85,7 +39,7 @@ const HELP = {
     title: "Start not observed",
     description: "Tickets that look in progress, but whose history never shows them being started.",
     how: [
-      "Counts Tasks and Bugs currently in Pending, In Progress or QC with no In Progress status in their history.",
+      "Counts Tasks, Bugs and Feedback currently in Pending, In Progress or QC with no In Progress status in their history.",
       "Usually the ticket was created directly in a later status, or its history could not be loaded.",
     ],
     read: [
@@ -99,13 +53,13 @@ const HELP = {
     description: "User Stories in the project, counted but kept out of the flow metrics.",
     how: ["Counts every work package of type User Story in the project."],
     read: [
-      "Flow Analytics measures Tasks and Bugs only, because User Stories follow a different status workflow.",
+      "Flow Analytics measures Tasks, Bugs and Feedback only, because User Stories follow a different status workflow.",
       "This number tells you how much work in the project these charts do not cover.",
     ],
   },
   byStage: {
     title: "By current stage",
-    description: "Where the started, unfinished Tasks and Bugs sit in the workflow right now.",
+    description: "Where the started, unfinished Tasks, Bugs and Feedback sit in the workflow right now.",
     how: [
       "Each ticket's current status is mapped to a stage: Backlog (Open, New), Pending (Pending, On hold), In Progress (In Progress, Developing, Reopen) or QC (Resolved, In Review, Testing…).",
       "Bars are scaled to the largest stage; the percentage is that stage's share of the total.",
@@ -119,7 +73,7 @@ const HELP = {
   },
   byAssignee: {
     title: "By current assignee",
-    description: "Who holds the started, unfinished Tasks and Bugs right now.",
+    description: "Who holds the started, unfinished Tasks, Bugs and Feedback right now.",
     how: [
       "Groups the same tickets as By current stage by their current assignee.",
       "Tickets with no assignee are grouped as Unassigned, shown last.",
@@ -133,7 +87,7 @@ const HELP = {
   },
   aging: {
     title: "Aging",
-    description: "Every started, unfinished Task and Bug, with how long it has been sitting where it is.",
+    description: "Every started, unfinished Task, Bug and Feedback, with how long it has been sitting where it is.",
     how: [
       STARTED,
       <>
@@ -163,7 +117,7 @@ const HELP = {
     description: "Whether the team finishes work as fast as new work arrives, week by week.",
     how: [
       <>
-        <B>Newly Created</B>: Tasks and Bugs created in the week, whatever their status is now. <B>Reopened</B>: tickets moved from a finished status back to an unfinished one.
+        <B>Newly Created</B>: Tasks, Bugs and Feedback created in the week, whatever their status is now. <B>Reopened</B>: tickets moved from a finished status back to an unfinished one.
       </>,
       <>
         <B>Completed</B>: tickets now in a finished status whose completion date (from status history when available) falls in the week. <B>Cancelled</B>: tickets moved to Cancelled or Rejected.
@@ -203,7 +157,7 @@ const HELP = {
   },
   timeInStatus: {
     title: "Time in status",
-    description: "How long Tasks and Bugs stay in each stage (residence time), not how many hours people worked on them.",
+    description: "How long Tasks, Bugs and Feedback stay in each stage (residence time), not how many hours people worked on them.",
     how: [
       "For each ticket and stage: all time spent in that stage, with repeat visits added up.",
       "Only time inside the selected range counts; a stay still open counts up to the end of the range.",
@@ -221,7 +175,7 @@ const HELP = {
   },
   timeInPending: {
     title: "Time in Pending",
-    description: "How long Tasks and Bugs sat in Pending or On hold during the range.",
+    description: "How long Tasks, Bugs and Feedback sat in Pending or On hold during the range.",
     how: [
       "For each ticket: all time in Pending/On hold inside the selected range, repeat visits added up.",
       "Only tickets with some Pending time are listed. Median and P85 per type use the nearest-rank rule.",
@@ -238,5 +192,5 @@ export type FlowHelpTopic = keyof typeof HELP;
 
 /** The help button for one Flow Analytics section. */
 export function FlowSectionHelp({ topic }: Readonly<{ topic: FlowHelpTopic }>) {
-  return <FlowHelp {...HELP[topic]} />;
+  return <SectionHelp {...HELP[topic]} />;
 }

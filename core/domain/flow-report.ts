@@ -6,14 +6,15 @@ import { computeLifecycleCycleTime } from "@/core/domain/stats";
 import { resolveCompletionDate } from "@/core/domain/completion";
 import { addLocalDays, formatLocalDate, localDateStart } from "@/core/domain/local-time";
 import type { AgingFlag, DateRange, FlowAgingRow, FlowHistoryCoverage, FlowNetMovementPoint, FlowPendingDuration, FlowPendingSummary, FlowResidenceSummary, FlowWeeklyBucket, MemberTicketRef, StatusHistoryById, WorkPackage } from "@/core/domain/types";
+import { DEV_WORK_TYPE_KEYS, DEV_WORK_TYPES, isDevWorkType, toDevWorkType } from "@/core/domain/work-types";
 
 export const AGING_WARNING_DAYS = 7;
 export const AGING_CRITICAL_DAYS = 14;
 export const LOW_CONFIDENCE_SAMPLE_SIZE = 5;
 export const PERCENTILE_METHOD = "nearest-rank" as const;
-export const FLOW_WORK_PACKAGE_TYPES = ["Task", "Bug"] as const;
+export const FLOW_WORK_PACKAGE_TYPES = DEV_WORK_TYPES;
 export function isFlowWorkPackage(workPackage: WorkPackage): boolean {
-  return (FLOW_WORK_PACKAGE_TYPES as readonly string[]).includes(workPackage.type);
+  return isDevWorkType(workPackage.type);
 }
 
 export interface FlowSegment { key: string; count: number; tickets: MemberTicketRef[]; }
@@ -43,14 +44,14 @@ export interface FlowReport {
 }
 
 function ref(wp: WorkPackage): MemberTicketRef {
-  return { id: wp.id, subject: wp.subject, type: wp.type, status: wp.statusLabel ?? wp.status, deadline: wp.derivedDueDate ?? wp.dueDate ?? null, typeColumn: wp.type.toLowerCase() === "task" ? "task" : "bug", statusColumn: "active", overdue: false };
+  return { id: wp.id, subject: wp.subject, type: wp.type, status: wp.statusLabel ?? wp.status, deadline: wp.derivedDueDate ?? wp.dueDate ?? null, typeColumn: DEV_WORK_TYPE_KEYS[toDevWorkType(wp.type) ?? "Task"], statusColumn: "active", overdue: false };
 }
 
 export function computeFlowReport(workPackages: WorkPackage[], range: DateRange, history: StatusHistoryById, historyCoverage?: FlowHistoryCoverage, options: { asOf?: string; warningDays?: number; criticalDays?: number } = {}): FlowReport {
   const asOf = options.asOf ?? new Date().toISOString();
   const warningDays = options.warningDays ?? AGING_WARNING_DAYS;
   const criticalDays = options.criticalDays ?? AGING_CRITICAL_DAYS;
-  const taskBugs = workPackages.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+  const taskBugs = workPackages.filter((wp) => isDevWorkType(wp.type));
   const lifecycleCycleTime = computeLifecycleCycleTime(taskBugs, range, history);
   const userStoryTickets = workPackages.filter((wp) => wp.type === "User Story").map(ref);
   const stage = new Map<string, MemberTicketRef[]>();
@@ -67,8 +68,8 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   for (const wp of taskBugs) {
     const transitions = history.get(wp.id) ?? [];
     const stageHistory = stageTransitions(transitions.map((t) => ({ wpId: wp.id, occurredAt: t.at, kind: "status" as const, after: t.status, before: null, activityId: 0, version: 0, actor: { state: "unknown" as const }, provenance: { source: "activity-raw-text" as const, mappingVersion: "flow" } })), wp.id);
-    for (const type of [wp.type as "Task" | "Bug"]) {
-      if (type !== "Task" && type !== "Bug") continue;
+    for (const type of [toDevWorkType(wp.type)]) {
+      if (!type) continue;
       const key = `${type}`;
       if (!excluded.has(key)) excluded.set(key, { noHistory: 0, unknown: 0 });
       const bucket = excluded.get(key)!;
@@ -87,7 +88,7 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
         residenceTickets.set(sampleKey, [...(residenceTickets.get(sampleKey) ?? []), ref(wp)]);
       }
       const pendingDays = stageResidence(stageHistory, "pending", asOf, range);
-      if (pendingDays > 0) pendingDurations.push({ ticket: ref(wp), type: wp.type as "Task" | "Bug", pendingDays });
+      if (pendingDays > 0) pendingDurations.push({ ticket: ref(wp), type, pendingDays });
     }
     const started = transitions.some((t) => getCfdStage(t.status) === "inProgress");
     const currentStatus = (wp.statusLabel ?? wp.status).trim().toLowerCase();
@@ -110,12 +111,12 @@ export function computeFlowReport(workPackages: WorkPackage[], range: DateRange,
   }
   const segments = (values: Map<string, MemberTicketRef[]>): FlowSegment[] => [...values.entries()].map(([key, tickets]) => ({ key, count: tickets.length, tickets })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   const timeInStatus: FlowResidenceSummary[] = [];
-  for (const type of ["Task", "Bug"] as const) for (const stage of ["backlog", "pending", "inProgress", "qc"] as const) {
+  for (const type of DEV_WORK_TYPES) for (const stage of ["backlog", "pending", "inProgress", "qc"] as const) {
     const values = residenceSamples.get(`${type}:${stage}`) ?? [];
     const x = excluded.get(type) ?? { noHistory: 0, unknown: 0 };
     timeInStatus.push({ stage, type, medianDays: percentile(values, 0.5), p85Days: percentile(values, 0.85), n: values.length, excludedNoHistory: x.noHistory, excludedUnknownInitialState: x.unknown, lowConfidence: values.length < LOW_CONFIDENCE_SAMPLE_SIZE, tickets: residenceTickets.get(`${type}:${stage}`) ?? [] });
   }
-  const pendingSummary: FlowPendingSummary[] = (["Task", "Bug"] as const).map((type) => {
+  const pendingSummary: FlowPendingSummary[] = DEV_WORK_TYPES.map((type) => {
     const values = pendingDurations.filter((row) => row.type === type).map((row) => row.pendingDays);
     return { type, medianDays: percentile(values, 0.5), p85Days: percentile(values, 0.85), n: values.length, lowConfidence: values.length < LOW_CONFIDENCE_SAMPLE_SIZE };
   });

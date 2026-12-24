@@ -6,6 +6,7 @@ import type { DateRange, FlowHistoryCoverage, StatusHistoryById, WorkPackage } f
 import { getStatuses, getStatusHistoryForWorkPackages, getWorkPackagesForProjectChunked } from "@/core/openproject/openproject-client";
 import { createSseResponse, createThrottle, jsonError } from "@/core/streaming/sse";
 import type { StreamFrame } from "@/core/streaming/types";
+import { isDevWorkType } from "@/core/domain/work-types";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const projectIdParam = new URL(request.url).searchParams.get("projectId");
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
     const build = () => { const flow = computeFlowReport(accumulated, range as DateRange, history, coverage); return { workload: computeWorkloadExtensions(accumulated, statuses, flow), flow, legacyWorkloadTotal: computeOpenTaskBugWorkload(accumulated, "assignee", [], statuses).reduce((sum, entry) => sum + entry.taskCount + entry.bugCount, 0) }; };
     let latestReport: ReturnType<typeof build> | undefined;
     await getWorkPackagesForProjectChunked(projectId, (items, receivedCount, totalCount) => { accumulated.push(...items); if (shouldEmit()) { latestReport = build(); send({ data: latestReport, receivedCount, totalCount, done: false }); } }, signal);
-    const historyItems = accumulated.filter((wp) => wp.type === "Task" || wp.type === "Bug");
+    const historyItems = accumulated.filter((wp) => isDevWorkType(wp.type));
     const historyController = new AbortController();
     const abortHistory = () => historyController.abort(signal.reason);
     signal.addEventListener("abort", abortHistory, { once: true });

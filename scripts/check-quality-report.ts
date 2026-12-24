@@ -74,13 +74,13 @@ for (const item of qcWork) {
   qcEvents.set(item.id, [event(item.id, item.id, "2026-02-02T00:00:00Z", "In Progress", "In Reviewed"), event(item.id, item.id + 1000, pass ? "2026-02-03T00:00:00Z" : "2026-02-04T00:00:00Z", "In Reviewed", pass ? "Done" : "In Progress")]);
 }
 const qcReport = computeQualityReport(qcWork, qcRange, new Map(), undefined, qcEvents);
-assert.deepEqual([qcReport.firstPass.byType[2]?.passCount, qcReport.firstPass.byType[2]?.returnCount, qcReport.firstPass.byType[2]?.passRatePercent, qcReport.firstPass.byType[2]?.returnRatePercent], [8, 2, 80, 20], "T16 first-pass rates");
+assert.deepEqual([qcReport.firstPass.byType.find((row) => row.type === "Total")?.passCount, qcReport.firstPass.byType.find((row) => row.type === "Total")?.returnCount, qcReport.firstPass.byType.find((row) => row.type === "Total")?.passRatePercent, qcReport.firstPass.byType.find((row) => row.type === "Total")?.returnRatePercent], [8, 2, 80, 20], "T16 first-pass rates");
 const unknownWork = [{ ...wp(128, "Mystery", "2026-01-01T00:00:00Z"), type: "Task" }];
 const unknownReport = computeQualityReport(unknownWork, qcRange, new Map(), undefined, new Map([[128, [event(128, 128, "2026-02-02T00:00:00Z", "In Progress", "In Reviewed"), event(128, 129, "2026-02-03T00:00:00Z", "In Reviewed", "Mystery")]]]));
-assert.equal(unknownReport.firstPass.byType[2]?.decidedCount, 0, "T28 unknown status is not a decision");
+assert.equal(unknownReport.firstPass.byType.find((row) => row.type === "Total")?.decidedCount, 0, "T28 unknown status is not a decision");
 assert.ok(unknownReport.firstPass.diagnostics.length >= 1, "T28 emits a diagnostic");
 const emptyReport = computeQualityReport([{ ...wp(129, "In Progress", "2026-01-01T00:00:00Z"), type: "Bug" }], qcRange, new Map(), undefined, new Map());
-assert.equal(emptyReport.firstPass.byType[2]?.passRatePercent, null, "T17 no decisions is unavailable");
+assert.equal(emptyReport.firstPass.byType.find((row) => row.type === "Total")?.passRatePercent, null, "T17 no decisions is unavailable");
 console.log("quality report first-pass fixtures passed: T16, T17, T28");
 
 const reopenRange = { from: "2026-03-01", to: "2026-04-01" };
@@ -96,3 +96,25 @@ assert.equal(reopenReport.reopenedCount, 2, "T13 and day-13 reopen count once");
 assert.equal(reopenReport.matureCount, 3, "day-15 completion is mature while day-13 is still in window");
 assert.equal(reopenReport.immatureCount, 1, "T30 immature completion excluded");
 console.log("quality report reopen fixtures passed: T13, T30 and 14-day boundary");
+
+const feedbackWork = [
+  { ...wp(300, "Done", "2026-02-02T00:00:00Z"), type: "Feedback" },
+  { ...wp(301, "In Progress", "2026-02-02T00:00:00Z"), type: "Feedback" },
+  { ...wp(302, "Done", "2026-02-02T00:00:00Z"), type: "Bug" },
+];
+const feedbackEvents = new Map<number, readonly NormalizedEvent[]>([
+  [300, [event(300, 1, "2026-02-03T00:00:00Z", "In Progress", "In Reviewed"), event(300, 2, "2026-02-04T00:00:00Z", "In Reviewed", "Done")]],
+  [301, [event(301, 3, "2026-02-03T00:00:00Z", "In Progress", "In Reviewed"), event(301, 4, "2026-02-04T00:00:00Z", "In Reviewed", "In Progress")]],
+  [302, [event(302, 5, "2026-02-03T00:00:00Z", "In Progress", "In Reviewed"), event(302, 6, "2026-02-04T00:00:00Z", "In Reviewed", "Done")]],
+]);
+const feedbackReport = computeQualityReport(feedbackWork, qcRange, new Map(), undefined, feedbackEvents);
+assert.deepEqual(feedbackReport.firstPass.byType.map((row) => row.type), ["Task", "Bug", "Feedback", "Total"], "Feedback has its own first-pass row");
+const feedbackRow = feedbackReport.firstPass.byType.find((row) => row.type === "Feedback");
+assert.deepEqual([feedbackRow?.passCount, feedbackRow?.returnCount], [1, 1], "Feedback decisions counted in its own row");
+assert.equal(feedbackReport.firstPass.byType.find((row) => row.type === "Total")?.decidedCount, 3, "Total includes Feedback");
+assert.equal(feedbackReport.bugInflow.reduce((sum, bucket) => sum + bucket.count, 0), 1, "Bug-only inflow excludes Feedback");
+const feedbackFlow = computeFlowReport(feedbackWork, qcRange, new Map());
+const flowInflowIds = feedbackFlow.weekly.flatMap((bucket) => bucket.tickets.inflow.map((ticket) => ticket.id));
+assert.ok(flowInflowIds.includes(300) && flowInflowIds.includes(301), "flow inflow includes Feedback");
+assert.ok(feedbackFlow.weekly.flatMap((bucket) => bucket.tickets.inflow).filter((ticket) => ticket.id === 300).every((ticket) => ticket.typeColumn === "feedback"), "Feedback tickets carry the feedback column");
+console.log("quality/flow Feedback fixtures passed: own first-pass row, totals, Bug-only metrics unchanged, flow inflow");

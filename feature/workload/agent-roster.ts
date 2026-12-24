@@ -11,6 +11,7 @@ export interface WorkloadAgent {
   left: number;
   taskCount: number;
   bugCount: number;
+  feedbackCount: number;
   activeCount: number; // In Progress
   waitingCount: number; // Open or Pending
   overdueCount: number;
@@ -24,6 +25,7 @@ export interface AgentRosterTotals {
   left: number;
   taskCount: number;
   bugCount: number;
+  feedbackCount: number;
   activeCount: number;
   overdueCount: number;
   agentCount: number;
@@ -41,14 +43,14 @@ export function buildAgentRoster(entries: TaskBugWorkloadEntry[]): {
   agents: WorkloadAgent[];
   totals: AgentRosterTotals;
 } {
-  const maxLeft = Math.max(1, ...entries.map((entry) => entry.taskCount + entry.bugCount));
+  const maxLeft = Math.max(1, ...entries.map((entry) => entry.taskCount + entry.bugCount + entry.feedbackCount));
 
   const agents = entries
     .map((entry): WorkloadAgent => {
       const tickets = entry.tickets ?? [];
       const activeCount = tickets.filter((ticket) => ticket.statusColumn === "active").length;
       const overdueCount = tickets.filter((ticket) => ticket.overdue).length;
-      const left = entry.taskCount + entry.bugCount;
+      const left = entry.taskCount + entry.bugCount + entry.feedbackCount;
       return {
         entry,
         name: entry.key,
@@ -56,6 +58,7 @@ export function buildAgentRoster(entries: TaskBugWorkloadEntry[]): {
         left,
         taskCount: entry.taskCount,
         bugCount: entry.bugCount,
+        feedbackCount: entry.feedbackCount,
         activeCount,
         waitingCount: Math.max(0, left - activeCount),
         overdueCount,
@@ -73,11 +76,12 @@ export function buildAgentRoster(entries: TaskBugWorkloadEntry[]): {
       left: sum.left + agent.left,
       taskCount: sum.taskCount + agent.taskCount,
       bugCount: sum.bugCount + agent.bugCount,
+      feedbackCount: sum.feedbackCount + agent.feedbackCount,
       activeCount: sum.activeCount + agent.activeCount,
       overdueCount: sum.overdueCount + agent.overdueCount,
       agentCount: sum.agentCount + 1,
     }),
-    { left: 0, taskCount: 0, bugCount: 0, activeCount: 0, overdueCount: 0, agentCount: 0 },
+    { left: 0, taskCount: 0, bugCount: 0, feedbackCount: 0, activeCount: 0, overdueCount: 0, agentCount: 0 },
   );
 
   return { agents, totals };

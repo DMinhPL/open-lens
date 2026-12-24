@@ -11,8 +11,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { CFD_STAGES, type CfdStage } from "@/core/domain/cfd-stages";
 import type { FlowSegment } from "@/core/domain/flow-report";
 import { cn } from "@/core/utils";
+import { percent } from "@/feature/pm/report-format";
 import { FlowSectionHelp } from "./flow-help";
-import { TicketCountButton, uniqueTickets, type ShowTickets } from "./ticket-count-button";
+import { TicketCountButton, uniqueTickets, type ShowTickets } from "@/feature/pm/components/ticket-count-button";
 
 export type FlowSegmentVariant = "stage" | "assignee";
 
@@ -44,10 +45,6 @@ function toRows(segments: FlowSegment[], variant: FlowSegmentVariant): SegmentRo
   return segments
     .map((segment) => ({ ...segment, label: segment.key, color: null, muted: segment.key === UNASSIGNED }))
     .sort((a, b) => Number(a.muted) - Number(b.muted));
-}
-
-function percent(count: number, total: number): string {
-  return total === 0 ? "0%" : `${Math.round((count / total) * 100)}%`;
 }
 
 export function FlowSegmentCard({

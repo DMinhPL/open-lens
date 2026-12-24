@@ -4,7 +4,7 @@ import "@/core/colors/chart-setup";
 import { Doughnut } from "react-chartjs-2";
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { slicePercent } from "@/feature/dashboard/components/donut-percent";
+import { slicePercent } from "@/components/dashboard/donut-percent";
 import { useChartInk } from "@/core/colors/use-chart-colors";
 import { getTypeColor } from "@/core/colors/type-colors";
 import type { TypeBreakdown } from "@/core/domain/types";

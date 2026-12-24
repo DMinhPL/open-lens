@@ -2,7 +2,7 @@
 
 /**
  * A ticket count that opens the exact tickets behind it (the page's MemberTicketsDialog).
- * Used for every count on Flow Analytics that has a ticket list, so they all look and behave alike.
+ * Used for every count with a ticket list on the PM reports (Flow, Quality, Daily), so they all look and behave alike.
  */
 import type { ReactNode } from "react";
 import { List } from "lucide-react";

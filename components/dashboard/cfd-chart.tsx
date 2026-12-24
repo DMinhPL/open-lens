@@ -53,7 +53,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
         <CardAction className="cfd-chart__help-action">
           <ChartHelpDialog
             title="Cumulative flow stages"
-            description="Each band groups Task and Bug tickets by workflow stage. A widening band can indicate that work is accumulating at that stage."
+            description="Each band groups Task, Bug and Feedback tickets by workflow stage. A widening band can indicate that work is accumulating at that stage."
           >
             <div className="cfd-chart__help-dialog-body space-y-4">
               <p className="cfd-chart__help-text text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ export function CfdChart({ title, data, coverage }: CfdChartProps) {
                 ))}
               </dl>
               <p className="cfd-chart__approximation-note rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                Each day shows every Task and Bug in the stage it was in at the end of that day,
+                Each day shows every Task, Bug and Feedback in the stage it was in at the end of that day,
                 reconstructed from its status history. A ticket whose history could not be read
                 uses its current status on every past day, so those days are approximate. The last
                 day is today and is still partial.

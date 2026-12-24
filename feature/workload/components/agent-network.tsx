@@ -70,12 +70,13 @@ function NetworkStats({ totals }: Readonly<{ totals: AgentRosterTotals }>) {
     { key: "left", label: "Tickets left", value: totals.left },
     { key: "tasks", label: "Tasks", value: totals.taskCount, dot: getTypeColor("Task") },
     { key: "bugs", label: "Bugs", value: totals.bugCount, dot: getTypeColor("Bug") },
+    { key: "feedback", label: "Feedback", value: totals.feedbackCount, dot: getTypeColor("Feedback") },
     { key: "in-progress", label: "In progress", value: totals.activeCount, dot: AGENT_STATE_STYLE.working.color },
     { key: "overdue", label: "Overdue", value: totals.overdueCount, dot: AGENT_STATE_STYLE.overdue.color },
   ];
 
   return (
-    <dl className="agent-network__stats grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <dl className="agent-network__stats grid grid-cols-2 gap-2 sm:grid-cols-6">
       {stats.map((stat) => (
         <div
           key={stat.key}
@@ -131,7 +132,7 @@ function NetworkHub({
 }
 
 /**
- * Animated "AI agent workflow" view of open Task/Bug workload: a core hub delegating tickets to each agent.
+ * Animated "AI agent workflow" view of open Task/Bug/Feedback workload: a core hub delegating tickets to each agent.
  * GSAP draws the wires, launches agents out of the hub, and flies ticket packets along each wire;
  * an agent's orb pulses as each packet lands.
  */
@@ -240,9 +241,9 @@ export function AgentNetwork({ agents, totals, hubTitle, hubSubtitle, onSelectAg
           <span
             aria-hidden
             className="agent-network__legend-swatch agent-network__legend-swatch--ring size-2.5 rounded-full"
-            style={{ background: `conic-gradient(${getTypeColor("Task")} 0 50%, ${getTypeColor("Bug")} 50% 100%)` }}
+            style={{ background: `conic-gradient(${getTypeColor("Task")} 0 40%, ${getTypeColor("Bug")} 40% 75%, ${getTypeColor("Feedback")} 75% 100%)` }}
           />
-          Ring: task / bug share
+          Ring: task / bug / feedback share
         </span>
         <span className="agent-network__legend-item agent-network__legend-item--particles">
           Flying packets: tickets delegated to that person
@@ -254,7 +255,7 @@ export function AgentNetwork({ agents, totals, hubTitle, hubSubtitle, onSelectAg
           {hub}
           <p className="agent-network__empty-message flex items-center gap-1.5 text-sm text-muted-foreground">
             <CheckCircle2Icon className="agent-network__empty-icon size-4 text-emerald-500" aria-hidden />
-            All clear: no unfinished Task or Bug work.
+            All clear: no unfinished Task, Bug or Feedback work.
           </p>
         </div>
       ) : (

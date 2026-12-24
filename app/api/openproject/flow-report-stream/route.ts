@@ -18,6 +18,7 @@ import {
   jsonError,
 } from '@/core/streaming/sse';
 import type { StreamFrame } from '@/core/streaming/types';
+import { isDevWorkType } from '@/core/domain/work-types';
 export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
       );
       latestReport ??= build();
       const result = await getStatusHistoryForWorkPackages(
-        accumulated.filter((wp) => wp.type === 'Task' || wp.type === 'Bug'),
+        accumulated.filter((wp) => isDevWorkType(wp.type)),
         statuses,
         signal,
         (progress) => {

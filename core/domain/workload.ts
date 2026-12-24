@@ -1,4 +1,5 @@
 import { toMemberTicketRef } from "@/core/domain/pm-stats";
+import { isDevWorkType } from "@/core/domain/work-types";
 import { canBeOverdue, getStatusGroup } from "@/core/domain/status-groups";
 import { computeTaskBugWorkload } from "@/core/domain/stats";
 import type {
@@ -23,8 +24,7 @@ export function isOpenDevelopmentWork(
 }
 
 function isTaskOrBug(workPackage: WorkPackage): boolean {
-  const type = workPackage.type.trim().toLowerCase();
-  return type === "task" || type === "bug";
+  return isDevWorkType(workPackage.type);
 }
 
 /**
@@ -50,6 +50,6 @@ export function computeOpenTaskBugWorkload(
   }
 
   return computeTaskBugWorkload(open, groupBy, initialKeys)
-    .filter((entry) => entry.taskCount + entry.bugCount > 0)
+    .filter((entry) => entry.taskCount + entry.bugCount + entry.feedbackCount > 0)
     .map((entry) => ({ ...entry, tickets: ticketsByKey.get(entry.key) ?? [] }));
 }

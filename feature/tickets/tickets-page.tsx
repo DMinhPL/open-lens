@@ -14,12 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SearchableMultiSelect, SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +40,7 @@ import {
 import { isWithinDateRange } from "@/core/domain/date-range";
 import { formatDateDDMMYYYY, cn } from "@/core/utils";
 import { getTypeBadgeStyle } from "@/core/colors/type-colors";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WarehouseFloor } from "@/feature/tickets/components/warehouse-floor";
@@ -204,18 +199,6 @@ function TicketsContent() {
     updateQuery((p) => setSingle(p, "page", String(target), "1"), { resetPage: false });
   }
 
-  function toggleStatus(value: string, checked: boolean) {
-    const next = checked
-      ? [...selectedStatuses, value]
-      : selectedStatuses.filter((status) => status !== value);
-    updateQuery((p) => setMulti(p, "status", next));
-  }
-
-  function toggleType(value: string, checked: boolean) {
-    const next = checked ? [...selectedTypes, value] : selectedTypes.filter((type) => type !== value);
-    updateQuery((p) => setMulti(p, "type", next));
-  }
-
   const selectedTicket = workPackages.find((workPackage) => workPackage.id === selectedTicketId) ?? null;
 
   function openTicket(ticket: (typeof workPackages)[number]) {
@@ -331,83 +314,41 @@ function TicketsContent() {
           onChange={(e) => handleSearchChange(e.target.value)}
           className="tickets-page__search max-w-xs"
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="tickets-page__project-filter w-40 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
-              aria-label="Filter by status"
-            >
-              <span className="tickets-page__filter-label min-w-0 truncate">
-                {selectedStatuses.length === 0
-                  ? "All statuses"
-                  : selectedStatuses.length === 1
-                    ? selectedStatuses[0]
-                    : `${selectedStatuses.length} statuses`}
-              </span>
-              <ChevronDownIcon className="tickets-page__filter-chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="tickets-page__filter-menu">
-            {statuses.map((s) => (
-              <DropdownMenuCheckboxItem
-                className="tickets-page__filter-option"
-                key={s}
-                checked={selectedStatuses.includes(s)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => toggleStatus(s, checked)}
-              >
-                {s}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="tickets-page__assignee-filter w-40 justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border-input bg-transparent py-2 pr-2 pl-2.5 text-sm font-normal"
-              aria-label="Filter by type"
-            >
-              <span className="tickets-page__filter-label min-w-0 truncate">
-                {selectedTypes.length === 0
-                  ? "All types"
-                  : selectedTypes.length === 1
-                    ? selectedTypes[0]
-                    : `${selectedTypes.length} types`}
-              </span>
-              <ChevronDownIcon className="tickets-page__filter-chevron pointer-events-none size-4 shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="tickets-page__filter-menu">
-            {types.map((type) => (
-              <DropdownMenuCheckboxItem
-                className="tickets-page__filter-option"
-                key={type}
-                checked={selectedTypes.includes(type)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => toggleType(type, checked)}
-              >
-                {type}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Select value={priority} onValueChange={setPriority}>
-          <SelectTrigger size="sm" className="tickets-page__type-filter w-40">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All priorities</SelectItem>
-            {priorities.map((p) => (
-              <SelectItem key={p} value={p}>
-                {p}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SearchableMultiSelect
+          size="sm"
+          className="tickets-page__project-filter w-40"
+          aria-label="Filter by status"
+          values={selectedStatuses}
+          onValuesChange={(next) => updateQuery((p) => setMulti(p, "status", next))}
+          options={statuses.map((status) => ({ value: status, label: status }))}
+          placeholder="All statuses"
+          label={selectedStatuses.length > 1 ? `${selectedStatuses.length} statuses` : undefined}
+          searchPlaceholder="Search statuses…"
+          emptyText="No statuses found."
+        />
+        <SearchableMultiSelect
+          size="sm"
+          className="tickets-page__assignee-filter w-40"
+          aria-label="Filter by type"
+          values={selectedTypes}
+          onValuesChange={(next) => updateQuery((p) => setMulti(p, "type", next))}
+          options={types.map((type) => ({ value: type, label: type }))}
+          placeholder="All types"
+          label={selectedTypes.length > 1 ? `${selectedTypes.length} types` : undefined}
+          searchPlaceholder="Search types…"
+          emptyText="No types found."
+        />
+        <SearchableSelect
+          size="sm"
+          className="tickets-page__type-filter w-40"
+          aria-label="Filter by priority"
+          value={priority}
+          onValueChange={setPriority}
+          options={[{ value: "all", label: "All priorities" }, ...priorities.map((p) => ({ value: p, label: p }))]}
+          placeholder="Priority"
+          searchPlaceholder="Search priorities…"
+          emptyText="No priorities found."
+        />
         <span className="tickets-page__count ml-auto text-sm text-muted-foreground">
           {loading ? "Loading…" : `${filtered.length} ticket${filtered.length === 1 ? "" : "s"}`}
         </span>
@@ -622,25 +563,21 @@ function TicketsContent() {
                   <div className="tickets-page__ticket-field">
                     <dt className="tickets-page__ticket-field-label text-muted-foreground">Status</dt>
                     <dd className="tickets-page__ticket-field-value">
-                      <Select
+                      <SearchableSelect
+                        size="sm"
+                        className="tickets-page__ticket-status-trigger min-w-40"
+                        aria-label="Ticket status"
                         value={
                           statusId ||
                           String(ticketStatuses.find((status) => status.name === (selectedTicket.statusLabel ?? selectedTicket.status))?.id ?? "")
                         }
                         onValueChange={setStatusId}
                         disabled={allowedStatuses === "loading"}
-                      >
-                        <SelectTrigger size="sm" className="tickets-page__ticket-status-trigger" aria-label="Ticket status">
-                          <SelectValue placeholder={selectedTicket.statusLabel ?? selectedTicket.status} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Array.isArray(allowedStatuses) ? allowedStatuses : ticketStatuses).map((status) => (
-                            <SelectItem key={status.id} value={String(status.id)}>
-                              {status.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        options={(Array.isArray(allowedStatuses) ? allowedStatuses : ticketStatuses).map((status) => ({ value: String(status.id), label: status.name }))}
+                        placeholder={selectedTicket.statusLabel ?? selectedTicket.status}
+                        searchPlaceholder="Search statuses…"
+                        emptyText="No statuses found."
+                      />
                     </dd>
                   </div>
                   <div className="tickets-page__ticket-field">

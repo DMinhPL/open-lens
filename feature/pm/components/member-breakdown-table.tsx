@@ -37,6 +37,7 @@ interface CountColumn {
 const TYPE_COLUMNS: CountColumn[] = [
   { count: (m) => m.taskCount, name: "tasks", label: "Tasks", matches: (t) => t.typeColumn === "task" },
   { count: (m) => m.bugCount, name: "bugs", label: "Bugs", matches: (t) => t.typeColumn === "bug" },
+  { count: (m) => m.feedbackCount, name: "feedback", label: "Feedback", matches: (t) => t.typeColumn === "feedback" },
   { count: (m) => m.otherTypeCount, name: "other", label: "Other", matches: (t) => t.typeColumn === "other" },
 ];
 

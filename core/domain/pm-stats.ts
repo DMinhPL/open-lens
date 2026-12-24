@@ -6,6 +6,7 @@ import type {
   ProjectOverviewStats,
   WorkPackage,
 } from "@/core/domain/types";
+import { DEV_WORK_TYPE_KEYS, toDevWorkType } from "@/core/domain/work-types";
 import { canBeOverdue, getStatusGroup, type StatusGroup } from "@/core/domain/status-groups";
 import { getDeadlineUrgency } from "@/core/domain/work-package-filters";
 import { effectiveDeadline } from "@/core/domain/local-time";
@@ -24,6 +25,7 @@ function emptyMemberStat(memberId: number, memberName: string): MemberWorkloadSt
     memberName,
     taskCount: 0,
     bugCount: 0,
+    feedbackCount: 0,
     otherTypeCount: 0,
     openCount: 0,
     pendingCount: 0,
@@ -62,14 +64,14 @@ const STATUS_COLUMN_BY_GROUP: Record<StatusGroup, MemberTicketRef["statusColumn"
  */
 export function toMemberTicketRef(wp: WorkPackage, statuses: OpenProjectStatus[] | null | undefined): MemberTicketRef {
   const group = statusGroupOf(wp, statuses);
-  const type = wp.type.trim().toLowerCase();
+  const type = toDevWorkType(wp.type);
   return {
     id: wp.id,
     subject: wp.subject,
     type: wp.type,
     status: wp.statusLabel ?? wp.status,
     deadline: effectiveDeadline(wp),
-    typeColumn: type === "task" || type === "bug" ? type : "other",
+    typeColumn: type ? DEV_WORK_TYPE_KEYS[type] : "other",
     statusColumn: STATUS_COLUMN_BY_GROUP[group],
     overdue: isOverdue(wp, group),
   };
@@ -99,6 +101,7 @@ export function computeMemberWorkload(
     const ticket = toMemberTicketRef(wp, statuses);
     if (ticket.typeColumn === "task") entry.taskCount += 1;
     else if (ticket.typeColumn === "bug") entry.bugCount += 1;
+    else if (ticket.typeColumn === "feedback") entry.feedbackCount += 1;
     else entry.otherTypeCount += 1;
 
     if (ticket.statusColumn === "open") entry.openCount += 1;

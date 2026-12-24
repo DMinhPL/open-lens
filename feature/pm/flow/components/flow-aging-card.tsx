@@ -1,21 +1,21 @@
 "use client";
 
 /**
- * Flow Analytics → Aging: every unfinished Task/Bug with how long it has sat in its current stage
+ * Flow Analytics → Aging: every unfinished Task/Bug/Feedback with how long it has sat in its current stage
  * and overall. Stage chips filter the rows, the Stage / Stage age / Item age headings sort them,
  * and a row (or its ticket link) opens the work package in OpenProject in a new tab.
  */
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CFD_STAGES, type CfdStage } from "@/core/domain/cfd-stages";
 import { AGING_CRITICAL_DAYS, AGING_WARNING_DAYS } from "@/core/domain/flow-report";
 import type { AgingFlag, FlowAgingRow } from "@/core/domain/types";
-import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
-import { useOpSettings } from "@/core/openproject/use-op-settings";
+import { TicketLink, ticketRowClick, useTicketUrl } from "@/feature/pm/components/ticket-link";
 import { cn } from "@/core/utils";
+import { formatDays } from "@/feature/pm/report-format";
 import { FlowSectionHelp } from "./flow-help";
 
 type SortKey = "stage" | "stageAgeDays" | "itemAgeDays";
@@ -71,10 +71,6 @@ function compareRows(a: FlowAgingRow, b: FlowAgingRow, { key, direction }: SortS
   return (left - right) * sign;
 }
 
-function formatDays(days: number | null): string {
-  return days === null ? "unknown" : `${days} d`;
-}
-
 function SortableHead({
   label,
   sortKey,
@@ -105,7 +101,7 @@ function SortableHead({
 }
 
 export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; asOf: string | null | undefined }>) {
-  const { settings } = useOpSettings();
+  const ticketUrl = useTicketUrl();
   const [stageFilter, setStageFilter] = useState<StageFilter>("all");
   const [sort, setSort] = useState<SortState>({ key: "stageAgeDays", direction: "desc" });
 
@@ -203,7 +199,7 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
                 </TableRow>
               ) : null}
               {visibleRows.map((row) => {
-                const url = getWorkPackageUrl(settings?.instanceUrl, row.id);
+                const url = ticketUrl(row.id);
                 const flag = FLAG_STYLES[row.agingFlag];
                 const stage = STAGE_INFO.get(row.stage);
                 return (
@@ -211,26 +207,10 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
                     key={row.id}
                     className={cn("flow-aging-card__row group/row cursor-pointer", `flow-aging-card__row--${row.agingFlag}`)}
                     // The whole row opens the ticket; the link inside handles keyboard, middle-click and copy-link.
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("a")) return;
-                      window.open(url, "_blank", "noopener,noreferrer");
-                    }}
+                    onClick={ticketRowClick(url)}
                   >
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--ticket max-w-0 w-[45%]">
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={row.subject}
-                        className="flow-aging-card__link flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        <span className="flow-aging-card__ticket-id shrink-0 font-mono text-xs text-muted-foreground group-hover/row:text-primary">#{row.id}</span>
-                        <span className="flow-aging-card__ticket-subject truncate group-hover/row:underline">{row.subject || "(no subject)"}</span>
-                        <Badge variant="outline" className="flow-aging-card__ticket-type shrink-0 px-1.5 text-[10px] font-normal text-muted-foreground">
-                          {row.type}
-                        </Badge>
-                        <ExternalLink className="flow-aging-card__external-icon size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100" aria-hidden />
-                      </a>
+                      <TicketLink id={row.id} subject={row.subject || "(no subject)"} type={row.type} href={url} className="flow-aging-card__link" />
                     </TableCell>
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--stage whitespace-nowrap">
                       <span className="flow-aging-card__stage inline-flex items-center gap-1.5">
@@ -241,7 +221,7 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--stage-age whitespace-nowrap">
                       <div className="flow-aging-card__stage-age flex items-center gap-2">
                         <span className={cn("flow-aging-card__stage-age-value w-16 text-right font-medium tabular-nums", flag.text)}>
-                          {formatDays(row.stageAgeDays)}
+                          {formatDays(row.stageAgeDays, "unknown")}
                         </span>
                         <span aria-hidden className="flow-aging-card__stage-age-track h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                           <span
@@ -252,7 +232,7 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
                       </div>
                     </TableCell>
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--item-age whitespace-nowrap text-right tabular-nums text-muted-foreground">
-                      {formatDays(row.itemAgeDays)}
+                      {formatDays(row.itemAgeDays, "unknown")}
                     </TableCell>
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--assignee max-w-40 truncate" title={row.assignee}>
                       {row.assignee}

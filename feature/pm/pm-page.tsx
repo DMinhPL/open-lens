@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { usePmReportStream } from "@/feature/pm/use-pm-report-stream";
 import { useFilters } from "@/core/filters-context";
-import { StatCard } from "@/feature/dashboard/components/stat-card";
+import { StatCard } from "@/components/dashboard/stat-card";
 import { MemberBreakdownTable } from "@/feature/pm/components/member-breakdown-table";
 import {
   MemberTicketsDialog,
@@ -14,6 +14,7 @@ import {
 } from "@/feature/pm/components/member-tickets-dialog";
 import { ChartHelpDialog } from "@/components/dashboard/chart-help-dialog";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ReportNotice } from "@/feature/pm/components/report-notices";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, CheckCircle2, CircleDot, Users } from "lucide-react";
 import { formatDateRangeLabel, getTrendGranularity } from "@/core/domain/date-range";
@@ -27,35 +28,35 @@ const WorkloadChart = dynamic(
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-64 w-full" />, ssr: false },
 );
 const StatusDonut = dynamic(
-  () => import("@/feature/dashboard/components/status-donut").then((module) => module.StatusDonut),
+  () => import("@/components/dashboard/status-donut").then((module) => module.StatusDonut),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const TypeDonut = dynamic(
-  () => import("@/feature/dashboard/components/type-donut").then((module) => module.TypeDonut),
+  () => import("@/components/dashboard/type-donut").then((module) => module.TypeDonut),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const TrendChart = dynamic(
-  () => import("@/feature/dashboard/components/trend-chart").then((module) => module.TrendChart),
+  () => import("@/components/dashboard/trend-chart").then((module) => module.TrendChart),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const BurnupChart = dynamic(
-  () => import("@/feature/dashboard/components/burnup-chart").then((module) => module.BurnupChart),
+  () => import("@/components/dashboard/burnup-chart").then((module) => module.BurnupChart),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const CfdChart = dynamic(
-  () => import("@/feature/dashboard/components/cfd-chart").then((module) => module.CfdChart),
+  () => import("@/components/dashboard/cfd-chart").then((module) => module.CfdChart),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const ThroughputChart = dynamic(
   () =>
-    import("@/feature/dashboard/components/throughput-chart").then(
+    import("@/feature/pm/components/throughput-chart").then(
       (module) => module.ThroughputChart,
     ),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
 );
 const CycleTimeChart = dynamic(
   () =>
-    import("@/feature/dashboard/components/cycle-time-chart").then(
+    import("@/feature/pm/components/cycle-time-chart").then(
       (module) => module.CycleTimeChart,
     ),
   { loading: () => <Skeleton className="pm-page__chart-skeleton h-80 w-full" />, ssr: false },
@@ -102,14 +103,9 @@ export default function PmPage() {
 
   if (!hasValidProject) {
     return (
-      <Card className="pm-page__project-selection">
-        <CardHeader className="pm-page__project-selection-header">
-          <CardTitle className="pm-page__project-selection-title text-sm font-medium">Team overview</CardTitle>
-        </CardHeader>
-        <CardContent className="pm-page__project-selection-content text-sm text-muted-foreground">
-          Select a specific project from the top bar to view its team&apos;s aggregated tasks and bugs.
-        </CardContent>
-      </Card>
+      <ReportNotice title="Team overview" className="pm-page__project-selection">
+        Select a specific project from the top bar to view its team&apos;s aggregated tasks, bugs and feedback.
+      </ReportNotice>
     );
   }
 
@@ -149,7 +145,7 @@ export default function PmPage() {
           <CardAction className="pm-page__section-action pm-page__delivery-reliability-action">
             <ChartHelpDialog
               title="Team delivery reliability"
-              description={`How often the team finished development by the deadline, for Tasks and Bugs completed in ${rangeLabel}.`}
+              description={`How often the team finished development by the deadline, for Tasks, Bugs and Feedback completed in ${rangeLabel}.`}
             >
               <div className="pm-page__delivery-reliability-help space-y-3 text-sm text-muted-foreground">
                 <p className="pm-page__delivery-reliability-help-intro">
@@ -189,8 +185,8 @@ export default function PmPage() {
                   </li>
                   <li className="pm-page__delivery-reliability-help-item">
                     <span className="pm-page__delivery-reliability-help-term font-medium text-foreground">Development overdue — Tasks &amp; Bugs:</span>{" "}
-                    Tasks and Bugs in Open, Pending or In Progress whose deadline was before today. It is the Overdue
-                    tickets card&apos;s rule restricted to Tasks and Bugs, so the card is higher when User Stories are
+                    Tasks, Bugs and Feedback in Open, Pending or In Progress whose deadline was before today. It is the Overdue
+                    tickets card&apos;s rule restricted to Tasks, Bugs and Feedback, so the card is higher when User Stories are
                     overdue. Tickets in QC, finished or cancelled are never overdue. It is a current snapshot, unaffected
                     by the date range, and kept out of the rates above because the work is not finished.
                   </li>
@@ -221,19 +217,19 @@ export default function PmPage() {
       <Card className="pm-page__workload">
         <CardHeader className="pm-page__section-header pm-page__workload-header">
           <CardTitle className="pm-page__section-title pm-page__workload-title text-sm font-medium">
-            Unfinished Task and Bug development work for {projectName} by assignee
+            Unfinished Task, Bug and Feedback development work for {projectName} by assignee
           </CardTitle>
           <CardAction className="pm-page__section-action pm-page__workload-action">
             <ChartHelpDialog
-              title="Task and Bug workload by assignee"
-              description="Compares the unfinished Task and Bug work assigned to each project member."
+              title="Task, Bug and Feedback workload by assignee"
+              description="Compares the unfinished Task, Bug and Feedback work assigned to each project member."
             >
               <p className="pm-page__workload-help text-sm text-muted-foreground">
-                Each horizontal bar represents an assignee. Its Task and Bug segments count tickets
+                Each horizontal bar represents an assignee. Its Task, Bug and Feedback segments count tickets
                 not yet finished by development: Open, Pending or In Progress. QC (Resolved, In
                 Reviewed) and finished work are excluded. Longer bars indicate heavier workload, but
                 do not account for ticket size or complexity. Current snapshot: the date range does
-                not change this chart. Select a Task or Bug segment to list its tickets.
+                not change this chart. Select a Task, Bug or Feedback segment to list its tickets.
               </p>
             </ChartHelpDialog>
           </CardAction>
@@ -277,7 +273,7 @@ export default function PmPage() {
           {loading ? (
             <Skeleton className="pm-page__flow-metric-skeleton h-80 w-full" />
           ) : (
-            <BurnupChart title={`Task & Bug burnup (${rangeLabel})`} data={report?.burnup ?? []} coverage={historyCoverage} />
+            <BurnupChart title={`Task, Bug & Feedback burnup (${rangeLabel})`} data={report?.burnup ?? []} coverage={historyCoverage} />
           )}
         </div>
         <div className="pm-page__flow-metric pm-page__flow-metric--cfd">
@@ -306,7 +302,7 @@ export default function PmPage() {
             <Skeleton className="pm-page__delivery-metric-skeleton h-80 w-full" />
           ) : (
             <CycleTimeChart
-              title={`Task & Bug lead time (${rangeLabel})`}
+              title={`Task, Bug & Feedback lead time (${rangeLabel})`}
               data={report?.leadTime ?? []}
               metric="lead"
               exclusions={[
@@ -318,7 +314,7 @@ export default function PmPage() {
         </div>
       </section>
       <section className="pm-page__delivery-metrics grid gap-4 lg:grid-cols-2" aria-label="Cycle time">
-        <CycleTimeChart title={`Task & Bug cycle time (${rangeLabel})`} data={report?.cycleTime ?? []} coverage={historyCoverage} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} exclusions={report?.cycleTimeExclusions ? [
+        <CycleTimeChart title={`Task, Bug & Feedback cycle time (${rangeLabel})`} data={report?.cycleTime ?? []} coverage={historyCoverage} metric="cycle" excludedCount={report?.cycleTimeExcludedCount ?? 0} exclusions={report?.cycleTimeExclusions ? [
           { label: "without an observed In Progress start", count: report.cycleTimeExclusions.noObservedStart },
           { label: "with an estimated completion date", count: report.cycleTimeExclusions.estimatedCompletion },
           { label: "completed before starting", count: report.cycleTimeExclusions.negativeDuration },

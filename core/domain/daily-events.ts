@@ -1,3 +1,4 @@
+import { devHandoffStatuses } from "@/core/domain/work-types";
 import { getCfdStage, CFD_STAGES } from "@/core/domain/cfd-stages";
 import { resolveCompletionDate } from "@/core/domain/completion";
 import type { NormalizedEvent } from "@/core/domain/normalized-event";
@@ -66,7 +67,7 @@ export function extractDailyEvents(
     const first = (predicate: (event: NormalizedEvent) => boolean) => statuses.find(predicate);
     const started = first((event) => event.after?.toLowerCase() === "in progress");
     if (started) add("started", started.occurredAt, started.before, started.after, started.actor);
-    const devTarget = wp.type.toLowerCase() === "bug" ? ["resolved"] : ["developed", "done"];
+    const devTarget = devHandoffStatuses(wp.type);
     const handoff = first((event) => devTarget.includes(event.after?.toLowerCase() ?? ""));
     if (handoff) add("devHandoff", handoff.occurredAt, handoff.before, handoff.after, handoff.actor);
     for (const event of statuses) {
