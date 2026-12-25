@@ -92,7 +92,7 @@ function CumulativeChart({ weeks }: Readonly<{ weeks: FlowWeeklyBucket[] }>) {
       <figcaption className="flow-balance-card__cumulative-caption mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
         <span className="font-medium">Cumulative arrived vs completed</span>
         <span className="text-muted-foreground">
-          Arrived but not completed: <span className="font-semibold tabular-nums text-foreground">{last.arrived - last.completed}</span> · a widening gap means
+          Arrived but not completed: <span className="font-semibold tabular-nums font-number text-foreground">{last.arrived - last.completed}</span> · a widening gap means
           the backlog is growing.
         </span>
       </figcaption>
@@ -102,7 +102,7 @@ function CumulativeChart({ weeks }: Readonly<{ weeks: FlowWeeklyBucket[] }>) {
           <polyline points={line("arrived")} fill="none" stroke={FLOW_SERIES.inflow.color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
           <polyline points={line("completed")} fill="none" stroke={FLOW_SERIES.outflow.color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="flow-balance-card__cumulative-max absolute left-2 top-1 text-[10px] tabular-nums text-muted-foreground">{top}</span>
+        <span className="flow-balance-card__cumulative-max absolute left-2 top-1 text-[10px] tabular-nums font-number text-muted-foreground">{top}</span>
       </div>
       <div className="flow-balance-card__cumulative-legend mt-1.5 flex gap-4 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">

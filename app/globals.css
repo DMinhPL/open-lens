@@ -7,8 +7,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-open-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jetbrains-mono);
+  /* `font-mono` is used for decorative labels (stamps, codes, captions): they are text, so Jersey 15 too. */
+  --font-mono: var(--font-jetbrains-mono);
+  /* `font-number`: put it on elements whose content is a number (KPI values, counts, percents, durations). */
+  --font-number: var(--font-jersey-15);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -117,6 +120,14 @@
   }
   html {
     @apply font-sans;
+    /* Jersey 15 has a short x-height, so at the same font-size it reads much smaller than the
+       Open Sans the layout was sized for. Scale every font so its lowercase letters are as tall
+       as Open Sans's (x-height ≈ 0.535em); spacing and layout stay as they were. */
+    font-size-adjust: 0.535;
+    /* Jersey 15 has one weight (400). Never fake a bold for it: font-semibold, font-bold, headings
+       and <strong> all render Jersey text at its natural weight. JetBrains Mono (`font-number`) is a
+       variable font with real weights, so numbers still honour their weight classes. */
+    font-synthesis-weight: none;
   }
 }
 
@@ -198,6 +209,52 @@
     }
     .glass-sidebar {
       background: var(--sidebar);
+    }
+  }
+}
+
+/* Progress bars: soft light and shade bands flow along the fill like a wave.
+   The bands are sized in px so every bar, short or long, waves at the same pace;
+   the overlay blend lightens and deepens the bar's own colour instead of greying it. */
+@keyframes progress-shimmer {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 96px;
+  }
+}
+
+@layer components {
+  .progress-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .progress-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background-image: linear-gradient(
+      100deg,
+      rgb(255 255 255 / 0) 0%,
+      rgb(255 255 255 / 0.55) 22%,
+      rgb(255 255 255 / 0) 45%,
+      rgb(0 0 0 / 0.18) 70%,
+      rgb(255 255 255 / 0) 100%
+    );
+    background-size: 96px 100%;
+    background-repeat: repeat-x;
+    mix-blend-mode: overlay;
+    animation: progress-shimmer 1.6s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress-shimmer::after {
+      animation: none;
+      display: none;
     }
   }
 }
@@ -316,38 +373,52 @@
   /* Small screens: zones stack in route order. */
   .warehouse-floor__plan {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "inbound" "holding" "packing" "qc" "shipped" "returns";
+    grid-template-areas: 'inbound' 'holding' 'packing' 'qc' 'shipped' 'returns';
   }
 
   @media (min-width: 64rem) {
     /* The lane's stops and the plan share these columns, so each stop sits above its zone. */
     .warehouse-floor__columns {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr);
+      grid-template-columns:
+        minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.2fr)
+        minmax(0, 1fr);
     }
 
     .warehouse-floor__plan {
       grid-template-areas:
-        "inbound packing qc shipped"
-        "holding packing qc returns";
+        'inbound packing qc shipped'
+        'holding packing qc returns';
     }
 
     .warehouse-floor__stops {
-      grid-template-areas: "inbound packing qc shipped";
+      grid-template-areas: 'inbound packing qc shipped';
     }
   }
 
   .warehouse-floor__lane-marking {
-    background-image: repeating-linear-gradient(90deg, #facc15 0 20px, transparent 20px 40px);
+    background-image: repeating-linear-gradient(
+      90deg,
+      #facc15 0 20px,
+      transparent 20px 40px
+    );
     background-size: 40px 100%;
     opacity: 0.7;
   }
 
   .warehouse-zone__dock-doors {
-    background-image: repeating-linear-gradient(-45deg, #facc15 0 6px, #18181b 6px 12px);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #facc15 0 6px,
+      #18181b 6px 12px
+    );
   }
 
   .warehouse-pallet__base {
-    background-image: repeating-linear-gradient(90deg, #a16207 0 14px, transparent 14px 18px);
+    background-image: repeating-linear-gradient(
+      90deg,
+      #a16207 0 14px,
+      transparent 14px 18px
+    );
     opacity: 0.75;
   }
 }
@@ -359,7 +430,9 @@
     box-shadow: 0 0 0 0 rgb(220 38 38 / 0.75);
   }
   50% {
-    box-shadow: 0 0 0 5px rgb(220 38 38 / 0), 0 0 14px 3px rgb(220 38 38 / 0.55);
+    box-shadow:
+      0 0 0 5px rgb(220 38 38 / 0),
+      0 0 14px 3px rgb(220 38 38 / 0.55);
   }
 }
 
@@ -398,26 +471,43 @@
   }
 
   .package-card__alarm-hazard {
-    background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.35) 0 6px, transparent 6px 12px);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgb(255 255 255 / 0.35) 0 6px,
+      transparent 6px 12px
+    );
     mask-image: linear-gradient(90deg, transparent, black);
   }
 
   .warehouse-box__tape--hazard {
-    background-image: repeating-linear-gradient(-45deg, #dc2626 0 3px, #ffffff 3px 6px);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #dc2626 0 3px,
+      #ffffff 3px 6px
+    );
   }
 
   .warehouse-alarm__stripe {
-    background-image: repeating-linear-gradient(180deg, #dc2626 0 6px, #facc15 6px 12px);
+    background-image: repeating-linear-gradient(
+      180deg,
+      #dc2626 0 6px,
+      #facc15 6px 12px
+    );
     background-size: 100% 24px;
     animation: warehouse-alarm-stripe 1s linear infinite;
   }
 
   .warehouse-alarm--soon .warehouse-alarm__stripe {
-    background-image: repeating-linear-gradient(180deg, #f59e0b 0 6px, #18181b 6px 12px);
+    background-image: repeating-linear-gradient(
+      180deg,
+      #f59e0b 0 6px,
+      #18181b 6px 12px
+    );
   }
 
   /* Spotlight: on-time stock fades back so late shipments stand alone. */
-  .warehouse-floor__plan--spotlight .warehouse-box:not(.warehouse-box--overdue, .warehouse-box--soon) {
+  .warehouse-floor__plan--spotlight
+    .warehouse-box:not(.warehouse-box--overdue, .warehouse-box--soon) {
     opacity: 0.12;
     filter: grayscale(1);
   }
@@ -446,14 +536,26 @@
 /* ── Settings lab ─────────────────────────────────────────────────────────── */
 .lab-room__grid {
   background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 24px 24px;
   mask-image: radial-gradient(ellipse at top, black 40%, transparent 85%);
 }
 
 .settings-page__viewport-scanlines {
-  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.05) 0 1px,
+    transparent 1px 3px
+  );
 }
 
 /* ── Sidebar: machined control panel ──────────────────────────────────────── */
@@ -461,7 +563,11 @@
   .sidebar__plate {
     border-color: var(--sidebar-border);
     background:
-      linear-gradient(to bottom, color-mix(in oklab, var(--sidebar-foreground) 5%, transparent), transparent 60%),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--sidebar-foreground) 5%, transparent),
+        transparent 60%
+      ),
       color-mix(in oklab, var(--sidebar) 25%, transparent);
     box-shadow:
       inset 0 1px 0 color-mix(in oklab, white 12%, transparent),
@@ -477,7 +583,11 @@
   }
 
   .sidebar__rail {
-    background-color: color-mix(in oklab, var(--sidebar-foreground) 8%, transparent);
+    background-color: color-mix(
+      in oklab,
+      var(--sidebar-foreground) 8%,
+      transparent
+    );
     background-image: repeating-linear-gradient(
       to bottom,
       color-mix(in oklab, var(--sidebar-foreground) 22%, transparent) 0 1px,
@@ -494,7 +604,8 @@
   }
 
   .sidebar__nav-item:not(.sidebar__nav-item--active):hover {
-    box-shadow: 0 1px 0 color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
+    box-shadow: 0 1px 0
+      color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
   }
 }
 
@@ -502,18 +613,50 @@
 /* Decoration is backgrounds, shadows and pseudo-elements only, so no dialog's layout (grid, flex, scroll) changes. */
 @layer components {
   .dialog__content {
-    --dialog-screw-head: color-mix(in oklab, var(--foreground) 16%, var(--popover));
-    --dialog-screw-hub: color-mix(in oklab, var(--foreground) 38%, var(--popover));
+    --dialog-screw-head: color-mix(
+      in oklab,
+      var(--foreground) 16%,
+      var(--popover)
+    );
+    --dialog-screw-hub: color-mix(
+      in oklab,
+      var(--foreground) 38%,
+      var(--popover)
+    );
     border: 1px solid var(--border);
     background:
       /* Corner screws: a dark hub in a lighter head, inset 8px. */
-      radial-gradient(circle at 8px 8px, var(--dialog-screw-hub) 0 0.9px, var(--dialog-screw-head) 1.2px 2.6px, transparent 3px),
-      radial-gradient(circle at 8px calc(100% - 8px), var(--dialog-screw-hub) 0 0.9px, var(--dialog-screw-head) 1.2px 2.6px, transparent 3px),
-      radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), var(--dialog-screw-hub) 0 0.9px, var(--dialog-screw-head) 1.2px 2.6px, transparent 3px),
+      radial-gradient(
+        circle at 8px 8px,
+        var(--dialog-screw-hub) 0 0.9px,
+        var(--dialog-screw-head) 1.2px 2.6px,
+        transparent 3px
+      ),
+      radial-gradient(
+        circle at 8px calc(100% - 8px),
+        var(--dialog-screw-hub) 0 0.9px,
+        var(--dialog-screw-head) 1.2px 2.6px,
+        transparent 3px
+      ),
+      radial-gradient(
+        circle at calc(100% - 8px) calc(100% - 8px),
+        var(--dialog-screw-hub) 0 0.9px,
+        var(--dialog-screw-head) 1.2px 2.6px,
+        transparent 3px
+      ),
       /* Hatched rail along the top edge. */
-      repeating-linear-gradient(-45deg, color-mix(in oklab, var(--foreground) 14%, transparent) 0 2px, transparent 2px 6px) top / 100% 4px no-repeat,
+        repeating-linear-gradient(
+          -45deg,
+          color-mix(in oklab, var(--foreground) 14%, transparent) 0 2px,
+          transparent 2px 6px
+        )
+        top / 100% 4px no-repeat,
       /* Brushed-metal sheen on the header area only, so sticky rows lower down still match bg-popover. */
-      linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 4%, transparent), transparent 56px),
+        linear-gradient(
+          to bottom,
+          color-mix(in oklab, var(--foreground) 4%, transparent),
+          transparent 56px
+        ),
       var(--popover);
     box-shadow:
       inset 0 1px 0 color-mix(in oklab, white 10%, transparent),
@@ -524,7 +667,7 @@
 
   /* Status LED in front of every dialog title, the same signal lamp as the sidebar keys. */
   .dialog__title::before {
-    content: "";
+    content: '';
     display: inline-block;
     width: 6px;
     height: 6px;
@@ -541,11 +684,15 @@
     box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.08);
   }
   .dialog__footer::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: -1px 0 auto;
     height: 3px;
-    background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--foreground) 16%, transparent) 0 2px, transparent 2px 6px);
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--foreground) 16%, transparent) 0 2px,
+      transparent 2px 6px
+    );
     pointer-events: none;
   }
 
@@ -563,14 +710,32 @@
   /* Desktop: the controls sit in one recessed console rail, screwed down at both ends. */
   @media (min-width: 48rem) {
     .topbar__console {
-      --console-screw-head: color-mix(in oklab, var(--foreground) 18%, transparent);
-      --console-screw-hub: color-mix(in oklab, var(--foreground) 40%, transparent);
+      --console-screw-head: color-mix(
+        in oklab,
+        var(--foreground) 18%,
+        transparent
+      );
+      --console-screw-hub: color-mix(
+        in oklab,
+        var(--foreground) 40%,
+        transparent
+      );
       padding: 4px 18px;
       border-radius: 0.75rem;
       border: 1px solid var(--border);
       background:
-        radial-gradient(circle at 9px 50%, var(--console-screw-hub) 0 0.9px, var(--console-screw-head) 1.2px 2.6px, transparent 3px),
-        radial-gradient(circle at calc(100% - 9px) 50%, var(--console-screw-hub) 0 0.9px, var(--console-screw-head) 1.2px 2.6px, transparent 3px),
+        radial-gradient(
+          circle at 9px 50%,
+          var(--console-screw-hub) 0 0.9px,
+          var(--console-screw-head) 1.2px 2.6px,
+          transparent 3px
+        ),
+        radial-gradient(
+          circle at calc(100% - 9px) 50%,
+          var(--console-screw-hub) 0 0.9px,
+          var(--console-screw-head) 1.2px 2.6px,
+          transparent 3px
+        ),
         color-mix(in oklab, var(--foreground) 3%, transparent);
       box-shadow:
         inset 0 1px 3px rgb(0 0 0 / 0.18),
@@ -580,7 +745,11 @@
 
   /* Picker bricks: raised keycaps with a stamped module code, pressed in while their panel is open. */
   .topbar__console :is(.project-picker__trigger, .date-range-picker__trigger) {
-    background-image: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent), transparent);
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--foreground) 6%, transparent),
+      transparent
+    );
     box-shadow:
       inset 0 1px 0 color-mix(in oklab, white 10%, transparent),
       0 2px 0 color-mix(in oklab, var(--foreground) 12%, transparent),
@@ -590,13 +759,19 @@
       box-shadow 120ms,
       background-color 150ms;
   }
-  .topbar__console :is(.project-picker__trigger, .date-range-picker__trigger)[data-state="open"],
-  .topbar__console :is(.project-picker__trigger, .date-range-picker__trigger):active {
+  .topbar__console
+    :is(
+      .project-picker__trigger,
+      .date-range-picker__trigger
+    )[data-state='open'],
+  .topbar__console
+    :is(.project-picker__trigger, .date-range-picker__trigger):active {
     transform: translateY(2px);
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.25);
   }
   /* The stamp is decorative: both triggers carry an aria-label, so it is not announced. */
-  .topbar__console :is(.project-picker__trigger, .date-range-picker__trigger)::before {
+  .topbar__console
+    :is(.project-picker__trigger, .date-range-picker__trigger)::before {
     align-self: stretch;
     display: flex;
     align-items: center;
@@ -609,9 +784,9 @@
     color: color-mix(in oklab, var(--foreground) 45%, transparent);
   }
   .topbar__console .project-picker__trigger::before {
-    content: "PRJ";
+    content: 'PRJ';
   }
   .topbar__console .date-range-picker__trigger::before {
-    content: "RNG";
+    content: 'RNG';
   }
 }

@@ -21,7 +21,7 @@ function CountPill({ count, tone }: Readonly<{ count: number; tone: "danger" | "
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+        "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums font-number",
         count === 0 ? "bg-muted text-muted-foreground" : tone === "danger" ? "bg-red-500/10 text-red-700 dark:text-red-300" : tone === "warning" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-muted text-foreground",
       )}
     >
@@ -123,9 +123,9 @@ function noMovementColumns(longest: number): DailyColumn[] {
       label: "Unchanged for",
       render: (ticket) => (
         <span className="flex items-center gap-2">
-          <span className="w-10 text-right font-medium tabular-nums">{ticket.daysInStage ?? "?"} d</span>
+          <span className="w-10 text-right font-medium tabular-nums font-number">{ticket.daysInStage ?? "?"} d</span>
           <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-amber-500" style={{ width: `${((ticket.daysInStage ?? 0) / longest) * 100}%` }} />
+            <span className="progress-shimmer block h-full rounded-full bg-amber-500" style={{ width: `${((ticket.daysInStage ?? 0) / longest) * 100}%` }} />
           </span>
         </span>
       ),

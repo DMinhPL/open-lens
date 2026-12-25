@@ -64,15 +64,15 @@ function SummaryTile({
         <dl className="flow-pending-card__figures grid grid-cols-3 gap-2">
           <div>
             <dt className="text-[11px] text-muted-foreground">Typical (P50)</dt>
-            <dd className="text-lg font-semibold tabular-nums">{formatDays(summary.medianDays)}</dd>
+            <dd className="text-lg font-semibold tabular-nums font-number">{formatDays(summary.medianDays)}</dd>
           </div>
           <div>
             <dt className="text-[11px] text-muted-foreground">P85</dt>
-            <dd className="text-lg font-semibold tabular-nums">{formatDays(summary.p85Days)}</dd>
+            <dd className="text-lg font-semibold tabular-nums font-number">{formatDays(summary.p85Days)}</dd>
           </div>
           <div>
             <dt className="text-[11px] text-muted-foreground">Total waited</dt>
-            <dd className="text-lg font-semibold tabular-nums">{totalDays} d</dd>
+            <dd className="text-lg font-semibold tabular-nums font-number">{totalDays} d</dd>
           </div>
         </dl>
       )}
@@ -144,7 +144,7 @@ export function FlowPendingCard({
                     )}
                   >
                     {type === "all" ? "All" : type}
-                    <span className="tabular-nums opacity-70">{countByType(type)}</span>
+                    <span className="tabular-nums font-number opacity-70">{countByType(type)}</span>
                   </button>
                 ))}
               </div>
@@ -175,11 +175,11 @@ export function FlowPendingCard({
                         <TableCell className="whitespace-nowrap text-muted-foreground">{row.ticket.status}</TableCell>
                         <TableCell className="whitespace-nowrap">
                           <div className="flex items-center gap-2">
-                            <span className={cn("w-14 text-right font-medium tabular-nums", aboveP85 && "text-amber-700 dark:text-amber-300")}>
+                            <span className={cn("w-14 text-right font-medium tabular-nums font-number", aboveP85 && "text-amber-700 dark:text-amber-300")}>
                               {formatDays(row.pendingDays)}
                             </span>
                             <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-                              <span className="block h-full rounded-full" style={{ width: `${(row.pendingDays / longest) * 100}%`, backgroundColor: PENDING_COLOR }} />
+                              <span className="progress-shimmer block h-full rounded-full" style={{ width: `${(row.pendingDays / longest) * 100}%`, backgroundColor: PENDING_COLOR }} />
                             </span>
                             {aboveP85 ? (
                               <Badge

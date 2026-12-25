@@ -62,7 +62,7 @@ function Tile({
             onShow={onShowTickets}
             title={kpi.label}
             context={formatDay(kpi.asOf.slice(0, 10))}
-            className={cn("daily-kpi-tile__value daily-page__kpi-value text-2xl font-semibold tabular-nums", style.value)}
+            className={cn("daily-kpi-tile__value daily-page__kpi-value text-2xl font-semibold tabular-nums font-number", style.value)}
           >
             {kpi.value}
           </TicketCountButton>

@@ -19,7 +19,7 @@ export function StatCard({ title, value, icon: Icon, className, description }: S
         <Icon className="stat-card__icon size-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        <div className="stat-card__value text-2xl font-bold">{value}</div>
+        <div className="stat-card__value font-number text-2xl font-bold">{value}</div>
         {description ? <p className="stat-card__description mt-1 text-xs text-muted-foreground">{description}</p> : null}
       </CardContent>
     </Card>

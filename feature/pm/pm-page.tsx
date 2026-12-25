@@ -197,19 +197,19 @@ export default function PmPage() {
         </CardHeader>
         <CardContent className="pm-page__section-content pm-page__delivery-reliability-content grid gap-1 text-sm">
           <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--baseline">
-            Baseline on-time: {formatDeliveryRate(report?.delivery?.baseline)}
+            Baseline on-time: <span className="font-number">{formatDeliveryRate(report?.delivery?.baseline)}</span>
           </p>
           <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--proxy">
-            On-time vs current deadline (proxy): {formatDeliveryRate(report?.delivery?.proxy)}
+            On-time vs current deadline (proxy): <span className="font-number">{formatDeliveryRate(report?.delivery?.proxy)}</span>
           </p>
           <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--no-deadline">
-            No deadline excluded: {report?.delivery?.noDeadlineExcluded ?? "-"}
+            No deadline excluded: <span className="font-number">{report?.delivery?.noDeadlineExcluded ?? "-"}</span>
           </p>
           <p className="pm-page__delivery-reliability-metric pm-page__delivery-reliability-metric--slippage">
-            Slipped items: {report?.delivery?.slippage.slippedItems ?? "-"}; median slip: {report?.delivery ? (report.delivery.slippage.medianSlipDays == null ? "N/A" : `${report.delivery.slippage.medianSlipDays} days`) : "-"}
+            Slipped items: <span className="font-number">{report?.delivery?.slippage.slippedItems ?? "-"}</span>; median slip: <span className="font-number">{report?.delivery ? (report.delivery.slippage.medianSlipDays == null ? "N/A" : `${report.delivery.slippage.medianSlipDays} days`) : "-"}</span>
           </p>
           <p className="pm-page__delivery-reliability-note text-xs text-muted-foreground">
-            Development overdue — Tasks &amp; Bugs (not part of the rates above): {report?.delivery?.overdueOpen ?? "-"}
+            Development overdue — Tasks &amp; Bugs (not part of the rates above): <span className="font-number">{report?.delivery?.overdueOpen ?? "-"}</span>
           </p>
         </CardContent>
       </Card>

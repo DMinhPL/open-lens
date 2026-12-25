@@ -46,7 +46,7 @@ function SummaryTile({
           <Icon className="size-4" />
         </div>
         <div className="projects-page__tile-text min-w-0">
-          <div className="projects-page__tile-value text-2xl font-semibold tabular-nums leading-none">{value ?? "—"}</div>
+          <div className="projects-page__tile-value text-2xl font-semibold tabular-nums font-number leading-none">{value ?? "—"}</div>
           <div className="projects-page__tile-label mt-1 text-xs text-muted-foreground">
             {label} <span className="projects-page__tile-hint hidden sm:inline">· {hint}</span>
           </div>

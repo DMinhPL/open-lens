@@ -120,15 +120,15 @@ function BreakdownRow({ member, variant, onSelect }: BreakdownRowProps) {
       {[...TYPE_COLUMNS, ...STATUS_COLUMNS].map((column) => (
         <TableCell
           key={column.name}
-          className={`member-breakdown-table__cell member-breakdown-table__cell--${column.name} text-right ${variant === "totals" ? "" : "text-muted-foreground"} ${GROUP_START_COLUMNS.has(column) ? "border-l" : ""}`}
+          className={`member-breakdown-table__cell member-breakdown-table__cell--${column.name} text-right font-number ${variant === "totals" ? "" : "text-muted-foreground"} ${GROUP_START_COLUMNS.has(column) ? "border-l" : ""}`}
         >
           <CountButton member={member} column={column} onSelect={onSelect} />
         </TableCell>
       ))}
-      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--remaining border-l text-right">
+      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--remaining border-l text-right font-number">
         <CountButton member={member} column={REMAINING_COLUMN} onSelect={onSelect} />
       </TableCell>
-      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--overdue text-right">
+      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--overdue text-right font-number">
         <CountButton member={member} column={OVERDUE_COLUMN} onSelect={onSelect}>
           <Badge
             variant="secondary"
@@ -138,7 +138,7 @@ function BreakdownRow({ member, variant, onSelect }: BreakdownRowProps) {
           </Badge>
         </CountButton>
       </TableCell>
-      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--total text-right font-medium">
+      <TableCell className="member-breakdown-table__cell member-breakdown-table__cell--total text-right font-number font-medium">
         <CountButton member={member} column={TOTAL_COLUMN} onSelect={onSelect} />
       </TableCell>
     </TableRow>

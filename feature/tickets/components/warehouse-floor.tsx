@@ -172,7 +172,7 @@ const ZonePlot = memo(function ZonePlot({ zone, packages, density, activeId, onO
           {late > 0 && (
             <span
               title={`${late} late shipment${late === 1 ? "" : "s"}`}
-              className="warehouse-zone__late flex h-5 items-center gap-0.5 whitespace-nowrap rounded-full bg-red-600 pl-1.5 pr-2 text-[11px] font-bold tabular-nums text-white shadow-[0_0_10px_rgb(220_38_38/0.6)] motion-safe:animate-pulse"
+              className="warehouse-zone__late flex h-5 items-center gap-0.5 whitespace-nowrap rounded-full bg-red-600 pl-1.5 pr-2 text-[11px] font-bold tabular-nums font-number text-white shadow-[0_0_10px_rgb(220_38_38/0.6)] motion-safe:animate-pulse"
             >
               <SirenIcon aria-hidden className="warehouse-zone__late-icon size-3" />
               <span aria-hidden className="warehouse-zone__late-count">
@@ -389,7 +389,7 @@ function LateShipmentsBar({
           <button
             key={workPackage.id}
             type="button"
-            className="warehouse-alarm__chip rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white transition-[scale] hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="warehouse-alarm__chip rounded bg-red-600 px-1.5 py-0.5 font-number text-[10px] font-bold text-white transition-[scale] hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={workPackage.subject}
             onMouseEnter={() => onInspect(workPackage.id)}
             onFocus={() => onInspect(workPackage.id)}

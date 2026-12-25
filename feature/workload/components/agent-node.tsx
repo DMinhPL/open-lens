@@ -80,11 +80,11 @@ export function AgentNode({ agent, agentIndex, floatDelay, dimmed, onSelect, onH
         </span>
 
         <span className="agent-node__left flex items-baseline gap-1">
-          <span className="agent-node__left-count text-xl font-bold leading-none tabular-nums">{agent.left}</span>
+          <span className="agent-node__left-count text-xl font-bold leading-none tabular-nums font-number">{agent.left}</span>
           <span className="agent-node__left-label text-[11px] text-muted-foreground">left</span>
         </span>
 
-        <span className="agent-node__split flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+        <span className="agent-node__split flex items-center gap-2 text-[11px] tabular-nums font-number text-muted-foreground">
           <span className="agent-node__split-item agent-node__split-item--task flex items-center gap-1">
             <span aria-hidden className="agent-node__split-dot size-2 rounded-full" style={{ backgroundColor: getTypeColor("Task") }} />
             {agent.taskCount}

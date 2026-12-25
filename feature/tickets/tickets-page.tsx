@@ -458,7 +458,7 @@ function TicketsContent() {
                             <div className="tickets-page__progress flex min-w-28 items-center gap-2">
                               <div className="tickets-page__progress-track h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                                 <div
-                                  className="tickets-page__progress-bar h-full rounded-full bg-primary"
+                                  className="tickets-page__progress-bar progress-shimmer h-full rounded-full bg-primary"
                                   style={{ width: `${Math.min(100, Math.max(0, wp.percentDone))}%` }}
                                 />
                               </div>

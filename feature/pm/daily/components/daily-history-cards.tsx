@@ -91,7 +91,7 @@ export function DailySevenDayCard({
                             key={day.date}
                             title={`${row.label}: ${value}`}
                             className={cn(
-                              "h-8 rounded-md text-center tabular-nums",
+                              "h-8 rounded-md text-center tabular-nums font-number",
                               value === 0 ? "bg-muted/40 text-muted-foreground/60" : "font-medium text-foreground",
                               day.date === selectedDate && "ring-1 ring-primary/40",
                             )}
@@ -172,7 +172,7 @@ export function DailyMovementsCard({
               >
                 {chip.dot ? <span aria-hidden className={cn("size-2 rounded-full", chip.dot)} /> : null}
                 {chip.label}
-                <span className="tabular-nums opacity-70">{chip.count}</span>
+                <span className="tabular-nums font-number opacity-70">{chip.count}</span>
               </button>
             ),
           )}

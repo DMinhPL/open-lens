@@ -50,7 +50,7 @@ function ExampleBars() {
                   {marker.name}
                 </span>
               ) : null}
-              <span className={cn("percentile-explainer__bar-value text-[10px] tabular-nums", marker ? "font-semibold text-foreground" : "")}>{days}</span>
+              <span className={cn("percentile-explainer__bar-value text-[10px] tabular-nums font-number", marker ? "font-semibold text-foreground" : "")}>{days}</span>
               <span
                 className="percentile-explainer__bar w-full rounded-t-sm"
                 style={{ height: `${Math.max(4, (days / longest) * 64)}px`, backgroundColor: marker?.color ?? "var(--muted-foreground)", opacity: marker ? 1 : 0.35 }}
@@ -61,7 +61,7 @@ function ExampleBars() {
       </div>
       <div className="percentile-explainer__ranks mt-1 flex gap-1.5 border-t pt-1">
         {sorted.map((_, index) => (
-          <span key={index} className={cn("flex-1 text-center text-[10px] tabular-nums", markerAt.has(index + 1) ? "font-semibold text-foreground" : "")}>
+          <span key={index} className={cn("flex-1 text-center text-[10px] tabular-nums font-number", markerAt.has(index + 1) ? "font-semibold text-foreground" : "")}>
             {index + 1}
           </span>
         ))}

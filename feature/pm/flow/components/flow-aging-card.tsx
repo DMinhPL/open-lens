@@ -169,7 +169,7 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
               >
                 {chip.color ? <span aria-hidden className="flow-aging-card__stage-dot size-2 rounded-full" style={{ backgroundColor: chip.color }} /> : null}
                 {chip.label}
-                <span className="flow-aging-card__stage-count tabular-nums opacity-70">{chip.count}</span>
+                <span className="flow-aging-card__stage-count tabular-nums font-number opacity-70">{chip.count}</span>
               </button>
             );
           })}
@@ -220,18 +220,18 @@ export function FlowAgingCard({ rows, asOf }: Readonly<{ rows: FlowAgingRow[]; a
                     </TableCell>
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--stage-age whitespace-nowrap">
                       <div className="flow-aging-card__stage-age flex items-center gap-2">
-                        <span className={cn("flow-aging-card__stage-age-value w-16 text-right font-medium tabular-nums", flag.text)}>
+                        <span className={cn("flow-aging-card__stage-age-value w-16 text-right font-medium tabular-nums font-number", flag.text)}>
                           {formatDays(row.stageAgeDays, "unknown")}
                         </span>
                         <span aria-hidden className="flow-aging-card__stage-age-track h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                           <span
-                            className={cn("flow-aging-card__stage-age-bar block h-full rounded-full", flag.bar)}
+                            className={cn("flow-aging-card__stage-age-bar progress-shimmer block h-full rounded-full", flag.bar)}
                             style={{ width: `${Math.round(((row.stageAgeDays ?? 0) / longestStageAge) * 100)}%` }}
                           />
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="flow-aging-card__cell flow-aging-card__cell--item-age whitespace-nowrap text-right tabular-nums text-muted-foreground">
+                    <TableCell className="flow-aging-card__cell flow-aging-card__cell--item-age whitespace-nowrap text-right tabular-nums font-number text-muted-foreground">
                       {formatDays(row.itemAgeDays, "unknown")}
                     </TableCell>
                     <TableCell className="flow-aging-card__cell flow-aging-card__cell--assignee max-w-40 truncate" title={row.assignee}>

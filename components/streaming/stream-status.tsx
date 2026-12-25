@@ -136,7 +136,7 @@ function Odometer({ value, width, className }: Readonly<{ value: number; width: 
   return (
     <span ref={scope} className={`odometer ${className} inline-flex gap-px`} aria-hidden="true">
       {digits.map((digit, index) => (
-        <span key={`${digits.length}-${index}`} className="odometer__cell relative h-5 w-3.5 overflow-hidden rounded-[2px] border border-black/10 bg-gradient-to-b from-white via-zinc-100 to-white text-center font-mono text-xs leading-5 font-semibold text-blue-900 shadow-[inset_0_2px_3px_rgb(0_0_0/0.12)] dark:border-white/10 dark:from-zinc-800 dark:via-zinc-900 dark:to-zinc-800 dark:text-blue-300 dark:shadow-[inset_0_2px_3px_rgb(0_0_0/0.6)]">
+        <span key={`${digits.length}-${index}`} className="odometer__cell relative h-5 w-3.5 overflow-hidden rounded-[2px] border border-black/10 bg-gradient-to-b from-white via-zinc-100 to-white text-center font-number text-xs leading-5 font-semibold text-blue-900 shadow-[inset_0_2px_3px_rgb(0_0_0/0.12)] dark:border-white/10 dark:from-zinc-800 dark:via-zinc-900 dark:to-zinc-800 dark:text-blue-300 dark:shadow-[inset_0_2px_3px_rgb(0_0_0/0.6)]">
           <span className="odometer__drum absolute inset-x-0 top-0 flex flex-col" data-digit={digit}>
             {DIGITS.map((face) => <span key={face} className="odometer__face h-5">{face}</span>)}
           </span>
@@ -283,19 +283,19 @@ export function StreamStatus({ pageClassName, rangeLabel, report, receivedCount,
               <Odometer className="stream-status__counter" value={receivedCount} width={counterWidth} />
               <span className="stream-status__total">/ {totalCount > 0 ? totalCount.toLocaleString() : "···"}</span>
               <span className="stream-status__unit">WP</span>
-              <span className="stream-status__percent ml-auto tabular-nums text-xs font-semibold text-blue-900 dark:text-blue-300">{percent !== null ? `${String(percent).padStart(3, "\u2007")}%` : "--%"}</span>
+              <span className="stream-status__percent ml-auto tabular-nums font-number text-xs font-semibold text-blue-900 dark:text-blue-300">{percent !== null ? `${String(percent).padStart(3, "\u2007")}%` : "--%"}</span>
             </div>
           </div>
         </div>
 
         <div className="stream-status__gauge mt-2.5 pl-2" aria-hidden="true">
-          <div className="stream-status__track relative flex gap-[3px] overflow-hidden rounded-[3px] border border-black/10 bg-zinc-100 p-[3px] dark:border-white/10 dark:bg-zinc-950">
+          <div className="stream-status__track progress-shimmer relative flex gap-[3px] overflow-hidden rounded-[3px] border border-black/10 bg-zinc-100 p-[3px] dark:border-white/10 dark:bg-zinc-950">
             {Array.from({ length: SEGMENTS }, (_, index) => (
               <span key={index} className={`stream-status__segment h-2.5 flex-1 origin-bottom rounded-[1px] ${index < lit ? "stream-status__segment--lit" : "bg-zinc-300/70 dark:bg-zinc-800"}`} style={index < lit ? segmentStyle(index) : undefined} />
             ))}
             {scanning ? <span className="stream-status__scanner absolute inset-y-[3px] left-[3px] w-1/6 rounded-[1px] bg-blue-500/80 shadow-[0_0_8px_rgb(59_130_246/0.9)]" /> : null}
           </div>
-          <div className="stream-status__scale mt-1 flex justify-between font-mono text-[8px] text-muted-foreground/70">
+          <div className="stream-status__scale mt-1 flex justify-between font-number text-[8px] text-muted-foreground/70">
             {[0, 25, 50, 75, 100].map((tick) => <span key={tick} className="stream-status__tick">{tick}</span>)}
           </div>
         </div>

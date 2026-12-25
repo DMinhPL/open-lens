@@ -83,7 +83,7 @@ export function QualityBacklogCard({
           Every unfinished Bug right now, most urgent first. Select a priority to see its Bugs.
         </CardDescription>
         {total > 0 ? (
-          <div className="quality-backlog-card__distribution flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="quality-backlog-card__distribution progress-shimmer flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
             {rows.map((row) => (
               <span
                 key={row.key}
@@ -133,14 +133,14 @@ export function QualityBacklogCard({
                     </span>
                     <span aria-hidden className="quality-backlog-card__track h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <span
-                        className={cn("quality-backlog-card__bar block h-full rounded-full", !row.color && "bg-zinc-400")}
+                        className={cn("quality-backlog-card__bar progress-shimmer block h-full rounded-full", !row.color && "bg-zinc-400")}
                         style={{ width: `${(row.count / largest) * 100}%`, backgroundColor: row.color ?? undefined }}
                       />
                     </span>
                   </span>
                   <span className="quality-backlog-card__figures flex flex-col items-end leading-tight">
-                    <span className="quality-backlog-card__count font-semibold tabular-nums">{row.count}</span>
-                    <span className="quality-backlog-card__share text-xs tabular-nums text-muted-foreground">{percent(row.count, total)}</span>
+                    <span className="quality-backlog-card__count font-semibold tabular-nums font-number">{row.count}</span>
+                    <span className="quality-backlog-card__share text-xs tabular-nums font-number text-muted-foreground">{percent(row.count, total)}</span>
                   </span>
                   <ChevronRight
                     aria-hidden

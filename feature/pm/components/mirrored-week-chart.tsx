@@ -134,7 +134,7 @@ export function MirroredWeekChart({
           {/* Hidden by default; shown only while its week is hovered or focused. */}
           <span
             aria-hidden
-            className="mirrored-week-chart__segment-count pointer-events-none text-[10px] font-semibold leading-none text-white tabular-nums opacity-0 transition-opacity duration-150 group-data-focused/week:opacity-100 group-data-focused/week:delay-100 motion-reduce:transition-none"
+            className="mirrored-week-chart__segment-count pointer-events-none text-[10px] font-semibold leading-none text-white tabular-nums font-number opacity-0 transition-opacity duration-150 group-data-focused/week:opacity-100 group-data-focused/week:delay-100 motion-reduce:transition-none"
           >
             {segment.count}
           </span>
@@ -181,7 +181,7 @@ export function MirroredWeekChart({
               >
                 {hasPills ? (
                   <span
-                    className={cn("mirrored-week-chart__pill mb-1 h-4.5 rounded px-1 text-[10px] font-semibold leading-4.5 tabular-nums", PILL_TONE[week.pill?.tone ?? "flat"])}
+                    className={cn("mirrored-week-chart__pill mb-1 h-4.5 rounded px-1 text-[10px] font-semibold leading-4.5 tabular-nums font-number", PILL_TONE[week.pill?.tone ?? "flat"])}
                     title={week.pill?.title}
                   >
                     {week.pill?.text ?? ""}

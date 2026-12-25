@@ -127,7 +127,7 @@ export const PackageBox = memo(function PackageBox({ workPackage, density, activ
       />
       <span className="warehouse-box__label flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-1">
         <span className="warehouse-box__label-top flex items-center gap-1">
-          <span className="warehouse-box__id font-mono text-[10px] font-bold leading-none tracking-wide">#{workPackage.id}</span>
+          <span className="warehouse-box__id font-number text-[10px] font-bold leading-none tracking-wide">#{workPackage.id}</span>
           {urgency && (
             <span
               className={cn(

@@ -471,7 +471,7 @@ export default function SettingsPage() {
                   Sample rack: projects you belong to
                 </span>
                 {projectsStatus === "succeeded" && userProjects && (
-                  <span className="settings-page__members-count font-mono text-lg font-bold">
+                  <span className="settings-page__members-count font-number text-lg font-bold">
                     {userProjects.length}
                   </span>
                 )}

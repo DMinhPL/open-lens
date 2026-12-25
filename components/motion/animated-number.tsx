@@ -38,7 +38,7 @@ export function AnimatedNumber({ value, className, duration = 0.9 }: AnimatedNum
 
   // Server render and first paint show the final value; GSAP then counts from the previous value.
   return (
-    <span ref={ref} className={cn("animated-number tabular-nums", className)}>
+    <span ref={ref} className={cn("animated-number tabular-nums font-number", className)}>
       {value}
     </span>
   );

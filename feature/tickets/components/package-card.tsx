@@ -105,7 +105,7 @@ export function PackageCard({ workPackage, onOpen }: Readonly<PackageCardProps>)
                 <span key={bar} className="package-card__barcode-bar bg-foreground/80" style={{ width }} />
               ))}
             </span>
-            <span className="package-card__id font-mono text-[10px] leading-none tracking-wider">#{workPackage.id}</span>
+            <span className="package-card__id font-number text-[10px] leading-none tracking-wider">#{workPackage.id}</span>
           </div>
           <span
             className={cn(
@@ -159,11 +159,11 @@ export function PackageCard({ workPackage, onOpen }: Readonly<PackageCardProps>)
         <div className="package-card__progress flex items-center gap-2" title={`Packed ${progress}%`}>
           <span className="package-card__progress-track h-1 flex-1 overflow-hidden rounded-full bg-muted">
             <span
-              className="package-card__progress-bar block h-full rounded-full"
+              className="package-card__progress-bar progress-shimmer block h-full rounded-full"
               style={{ width: `${progress}%`, backgroundColor: typeColor }}
             />
           </span>
-          <span className="package-card__progress-value w-8 text-right text-[10px] tabular-nums text-muted-foreground">
+          <span className="package-card__progress-value w-8 text-right text-[10px] tabular-nums font-number text-muted-foreground">
             {progress}%
           </span>
         </div>

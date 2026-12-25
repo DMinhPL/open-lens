@@ -100,14 +100,14 @@ function TypePanel({
                   >
                     <span className="flow-time-in-status__p85 absolute inset-y-0 left-0 rounded-full" style={{ width: `${p85Width}%`, backgroundColor: color, opacity: 0.28 }} />
                     <span
-                      className={cn("flow-time-in-status__median absolute inset-y-0 left-0 rounded-full", row.lowConfidence && "opacity-60")}
+                      className={cn("flow-time-in-status__median progress-shimmer absolute inset-y-0 left-0 rounded-full", row.lowConfidence && "opacity-60")}
                       style={{ width: `${medianWidth}%`, backgroundColor: color }}
                     />
                   </div>
                   <span className="flow-time-in-status__figures w-36 shrink-0 text-right text-xs tabular-nums">
-                    <span className="font-semibold text-foreground">{formatDays(row.medianDays)}</span>
+                    <span className="font-number font-semibold text-foreground">{formatDays(row.medianDays)}</span>
                     <span className="text-muted-foreground"> typical · </span>
-                    <span className="text-foreground">{formatDays(row.p85Days)}</span>
+                    <span className="font-number text-foreground">{formatDays(row.p85Days)}</span>
                     <span className="text-muted-foreground"> P85</span>
                   </span>
                 </div>

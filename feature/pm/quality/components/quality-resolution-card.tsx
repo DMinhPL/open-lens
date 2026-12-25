@@ -43,11 +43,11 @@ function MetricRow({
         <div className="quality-resolution-card__metric-values flex items-baseline gap-4 tabular-nums">
           <span className="flex flex-col items-end leading-tight">
             <span className="text-[11px] text-muted-foreground">Typical (P50)</span>
-            <span className="text-lg font-semibold">{formatDays(p50)}</span>
+            <span className="text-lg font-semibold font-number">{formatDays(p50)}</span>
           </span>
           <span className="flex flex-col items-end leading-tight">
             <span className="text-[11px] text-muted-foreground">P85</span>
-            <span className="text-lg font-semibold text-muted-foreground">{formatDays(p85)}</span>
+            <span className="text-lg font-semibold font-number text-muted-foreground">{formatDays(p85)}</span>
           </span>
         </div>
       </div>
@@ -60,7 +60,7 @@ function MetricRow({
           <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(p85 / scale) * 100}%`, backgroundColor: color, opacity: 0.3 }} />
         ) : null}
         {p50 !== null ? (
-          <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(p50 / scale, 0.01) * 100}%`, backgroundColor: color }} />
+          <span className="progress-shimmer absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(p50 / scale, 0.01) * 100}%`, backgroundColor: color }} />
         ) : null}
       </div>
       <div className="quality-resolution-card__metric-foot flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
@@ -118,7 +118,7 @@ export function QualityResolutionCard({
               title="Bugs resolved"
               context="Selected range"
               eventLabel="Resolved on"
-              className="quality-resolution-card__resolved-count text-3xl font-semibold tabular-nums"
+              className="quality-resolution-card__resolved-count text-3xl font-semibold tabular-nums font-number"
             >
               {resolvedCount}
             </TicketCountButton>

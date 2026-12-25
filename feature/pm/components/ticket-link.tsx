@@ -68,7 +68,7 @@ export function TicketLink({
   variant?: "inline" | "stacked";
   className?: string;
 }>) {
-  const idLabel = <span className={cn("ticket-link__id shrink-0 font-mono text-xs text-muted-foreground", HOVER_TEXT)}>#{id}</span>;
+  const idLabel = <span className={cn("ticket-link__id shrink-0 font-number text-xs text-muted-foreground", HOVER_TEXT)}>#{id}</span>;
   const icon = <ExternalLink className={cn("ticket-link__icon size-3 shrink-0 text-muted-foreground", HOVER_ICON)} aria-hidden />;
   const link = (children: React.ReactNode, linkClassName?: string) => (
     <a

@@ -95,7 +95,6 @@ const TERMINAL_TOP = SCREEN.y + 62;
 const TEST_TOP = SCREEN.y + 11;
 const TEST_GAP = 9;
 const PROGRESS_Y = SCREEN.y + 69;
-const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 const CLOCK = { x: 42, y: 62 };
 const PLANT_BASE = { x: 276, y: 92 };
@@ -942,12 +941,11 @@ export function DeveloperDesk({
               r={6.4}
             />
             <text
-              className="developer-desk__wip-count fill-white font-bold"
+              className="developer-desk__wip-count fill-white font-number font-bold"
               x={281}
               y={164.6}
               fontSize={workInProgress > 9 ? 5.4 : 7}
               textAnchor="middle"
-              fontFamily={MONO}
             >
               {workInProgress > 99 ? "99+" : workInProgress}
             </text>

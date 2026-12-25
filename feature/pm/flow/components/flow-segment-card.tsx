@@ -88,7 +88,7 @@ export function FlowSegmentCard({
         </div>
         <CardDescription className="flow-segment-card__description text-xs">{description}</CardDescription>
         {variant === "stage" && total > 0 ? (
-          <div className="flow-segment-card__distribution flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="flow-segment-card__distribution progress-shimmer flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
             {rows.map((row) => (
               <span
                 key={row.key}
@@ -135,14 +135,14 @@ export function FlowSegmentCard({
                     </span>
                     <span aria-hidden className="flow-segment-card__track h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <span
-                        className={cn("flow-segment-card__bar block h-full rounded-full", variant === "assignee" && (row.muted ? "bg-zinc-400" : "bg-primary/70"))}
+                        className={cn("flow-segment-card__bar progress-shimmer block h-full rounded-full", variant === "assignee" && (row.muted ? "bg-zinc-400" : "bg-primary/70"))}
                         style={{ width: `${(row.count / largest) * 100}%`, backgroundColor: variant === "stage" ? (row.color ?? undefined) : undefined }}
                       />
                     </span>
                   </span>
                   <span className="flow-segment-card__figures flex flex-col items-end leading-tight">
-                    <span className="flow-segment-card__count font-semibold tabular-nums">{row.count}</span>
-                    <span className="flow-segment-card__share text-xs tabular-nums text-muted-foreground">{percent(row.count, total)}</span>
+                    <span className="flow-segment-card__count font-semibold tabular-nums font-number">{row.count}</span>
+                    <span className="flow-segment-card__share text-xs tabular-nums font-number text-muted-foreground">{percent(row.count, total)}</span>
                   </span>
                   <ChevronRight
                     aria-hidden

@@ -47,12 +47,12 @@ export function StatTile({
           title={label}
           context={context}
           eventLabel={eventLabel}
-          className="stat-tile__value self-start text-xl font-semibold tabular-nums"
+          className="stat-tile__value self-start text-xl font-semibold tabular-nums font-number"
         >
           {value}
         </TicketCountButton>
       ) : (
-        <span className="stat-tile__value text-xl font-semibold tabular-nums">{value}</span>
+        <span className="stat-tile__value text-xl font-semibold tabular-nums font-number">{value}</span>
       )}
       {note ? <span className="stat-tile__note truncate text-[11px] text-muted-foreground">{note}</span> : null}
     </div>

@@ -40,7 +40,7 @@ function StatusBar({ stats }: Readonly<{ stats: ProjectTicketStats }>) {
   }
   return (
     <div
-      className="project-card__bar flex h-2 overflow-hidden rounded-full bg-muted"
+      className="project-card__bar progress-shimmer flex h-2 overflow-hidden rounded-full bg-muted"
       role="img"
       aria-label={UNFINISHED_GROUPS.map((group) => `${GROUP_META[group].label} ${stats.byGroup[group]}`).join(", ")}
     >
@@ -61,7 +61,7 @@ function Metric({ value, label, tone }: Readonly<{ value: number | null; label: 
     <div className="project-card__metric flex flex-col">
       <span
         className={cn(
-          "project-card__metric-value text-xl font-semibold tabular-nums",
+          "project-card__metric-value text-xl font-semibold tabular-nums font-number",
           value === null && "text-muted-foreground",
           tone === "danger" && value ? "text-destructive" : undefined,
         )}

@@ -144,9 +144,9 @@ function ShippingLabel({ workPackage, zone, onOpen }: Readonly<{ workPackage: Wo
       <div className="package-manifest__progress flex items-center gap-2 text-[11px]">
         <span className="package-manifest__progress-label text-muted-foreground">Packed</span>
         <span className="package-manifest__progress-track h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-          <span className="package-manifest__progress-bar block h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: typeColor }} />
+          <span className="package-manifest__progress-bar progress-shimmer block h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: typeColor }} />
         </span>
-        <span className="package-manifest__progress-value tabular-nums">{progress}%</span>
+        <span className="package-manifest__progress-value tabular-nums font-number">{progress}%</span>
       </div>
 
       <Button size="sm" className="package-manifest__open font-sans" onClick={() => onOpen(workPackage)}>
@@ -179,11 +179,11 @@ function StockReport({ counts, lateCount, total }: Readonly<{ counts: Map<Status
                   {zone.code}
                 </span>
                 <span className="package-manifest__zone-name flex-1 truncate">{zone.name}</span>
-                <span className="package-manifest__zone-count tabular-nums font-semibold">{count}</span>
+                <span className="package-manifest__zone-count tabular-nums font-number font-semibold">{count}</span>
               </span>
               <span className="package-manifest__zone-track h-1 overflow-hidden rounded-full bg-muted">
                 <span
-                  className="package-manifest__zone-fill block h-full rounded-full transition-[width] duration-700"
+                  className="package-manifest__zone-fill progress-shimmer block h-full rounded-full transition-[width] duration-700"
                   style={{ width: `${total ? (count / total) * 100 : 0}%`, backgroundColor: zone.color }}
                 />
               </span>

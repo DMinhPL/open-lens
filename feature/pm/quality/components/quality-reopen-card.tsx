@@ -31,7 +31,7 @@ function Group({
         onShow={onShowTickets}
         title={label}
         context="Reopen rate"
-        className="quality-reopen-card__group-value self-start text-xl font-semibold tabular-nums"
+        className="quality-reopen-card__group-value self-start text-xl font-semibold tabular-nums font-number"
       />
       <span className="quality-reopen-card__group-hint text-[11px] leading-snug text-muted-foreground">{hint}</span>
     </div>
@@ -67,7 +67,7 @@ export function QualityReopenCard({ reopen, onShowTickets }: Readonly<{ reopen: 
                 </div>
               ) : (
                 <div className="flex flex-col">
-                  <span className="quality-reopen-card__rate text-3xl font-semibold tabular-nums">{reopen.ratePercent.toFixed(1)}%</span>
+                  <span className="quality-reopen-card__rate text-3xl font-semibold tabular-nums font-number">{reopen.ratePercent.toFixed(1)}%</span>
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {reopen.reopenedCount} of {reopen.matureCount} completed tickets reopened
                   </span>
@@ -76,7 +76,7 @@ export function QualityReopenCard({ reopen, onShowTickets }: Readonly<{ reopen: 
             </div>
             {reopen.matureCount > 0 ? (
               <div
-                className="quality-reopen-card__meter flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                className="quality-reopen-card__meter progress-shimmer flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
                 role="img"
                 aria-label={`${reopen.reopenedCount} reopened, ${stayed} stayed done`}
               >

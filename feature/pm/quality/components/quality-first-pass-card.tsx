@@ -25,13 +25,13 @@ function DecisionRow({ summary, onShowTickets }: Readonly<{ summary: QualityDeci
     <div className={cn("quality-first-pass-card__row grid gap-x-4 gap-y-2 px-1 py-3 sm:grid-cols-[6rem_minmax(0,1fr)]", total && "rounded-md bg-muted/40 px-3")}>
       <div className="quality-first-pass-card__rate flex items-baseline gap-2 sm:flex-col sm:items-start sm:gap-0">
         <span className={cn("text-sm", total ? "font-semibold" : "font-medium")}>{label}</span>
-        <span className="text-2xl font-semibold tabular-nums">{summary.passRatePercent === null ? "—" : `${Math.round(summary.passRatePercent)}%`}</span>
+        <span className="text-2xl font-semibold tabular-nums font-number">{summary.passRatePercent === null ? "—" : `${Math.round(summary.passRatePercent)}%`}</span>
         <span className="text-[11px] text-muted-foreground">{summary.passRatePercent === null ? "no decisions yet" : "passed first time"}</span>
       </div>
       <div className="quality-first-pass-card__detail flex min-w-0 flex-col justify-center gap-2">
         {summary.decidedCount > 0 ? (
           <div
-            className="quality-first-pass-card__bar flex h-3 w-full overflow-hidden rounded-full bg-muted"
+            className="quality-first-pass-card__bar progress-shimmer flex h-3 w-full overflow-hidden rounded-full bg-muted"
             role="img"
             aria-label={`${summary.passCount} passed, ${summary.returnCount} returned`}
           >
@@ -45,22 +45,22 @@ function DecisionRow({ summary, onShowTickets }: Readonly<{ summary: QualityDeci
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-2 rounded-sm" style={{ backgroundColor: PASS_COLOR }} />
             Passed
-            <TicketCountButton tickets={summary.passTickets} onShow={onShowTickets} title="Passed QC first time" context={context} className="font-semibold tabular-nums text-foreground" />
+            <TicketCountButton tickets={summary.passTickets} onShow={onShowTickets} title="Passed QC first time" context={context} className="font-semibold tabular-nums font-number text-foreground" />
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-2 rounded-sm" style={{ backgroundColor: RETURN_COLOR }} />
             Returned
-            <TicketCountButton tickets={summary.returnTickets} onShow={onShowTickets} title="Returned by QC" context={context} className="font-semibold tabular-nums text-foreground" />
+            <TicketCountButton tickets={summary.returnTickets} onShow={onShowTickets} title="Returned by QC" context={context} className="font-semibold tabular-nums font-number text-foreground" />
           </span>
           <span className="inline-flex items-center gap-1.5" title="Still waiting in QC">
             <span aria-hidden className="size-2 rounded-sm border border-dashed border-muted-foreground" />
             No decision
-            <TicketCountButton tickets={summary.noDecisionTickets} onShow={onShowTickets} title="No QC decision yet" context={context} className="font-semibold tabular-nums text-foreground" />
+            <TicketCountButton tickets={summary.noDecisionTickets} onShow={onShowTickets} title="No QC decision yet" context={context} className="font-semibold tabular-nums font-number text-foreground" />
           </span>
           <span className="inline-flex items-center gap-1.5" title="Entered QC in the last 7 days of the range">
             <span aria-hidden className="size-2 rounded-sm bg-muted-foreground/30" />
             Too recent
-            <TicketCountButton tickets={summary.immatureTickets} onShow={onShowTickets} title="Entered QC too recently" context={context} className="font-semibold tabular-nums text-foreground" />
+            <TicketCountButton tickets={summary.immatureTickets} onShow={onShowTickets} title="Entered QC too recently" context={context} className="font-semibold tabular-nums font-number text-foreground" />
           </span>
         </div>
       </div>

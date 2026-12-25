@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
-import { Open_Sans, Geist_Mono } from "next/font/google";
+import { Jersey_15 } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ReduxProvider } from "@/components/redux-provider";
 import { WallpaperLayer } from "@/components/wallpaper-layer";
 
-const openSans = Open_Sans({
-  variable: "--font-open-sans",
-  subsets: ["latin"],
+const jersey15 = Jersey_15({
+  variable: "--font-jersey-15",
+  weight: "400",
+  subsets: ["latin", "latin-ext"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+/** JetBrains Mono (latin subset, variable weight 100–800): only for number elements (`font-number`). */
+const jetbrainsMono = localFont({
+  variable: "--font-jetbrains-mono",
+  src: "./fonts/jetbrains-mono-latin-wght.woff2",
+  weight: "100 800",
 });
 
 export const metadata: Metadata = {
@@ -29,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`root-layout ${openSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`root-layout ${jersey15.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="root-layout__body min-h-full flex flex-col">
