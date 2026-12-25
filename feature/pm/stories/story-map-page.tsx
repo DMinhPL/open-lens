@@ -94,7 +94,8 @@ export default function StoryMapPage() {
   const showStories: ShowTickets = (title, context, tickets) => setSelection({ memberName: title, columnLabel: context, tickets });
   const summary = report?.summary;
   const chestContext: ChestContext = { boxById, boxByKey, loading: partial, matches: search.matches, matchesInside: search.matchesInside };
-  const groups = report?.groups ?? [];
+  // Newest Epic first, No Epic last (D42); re-sorted here so a report cached before an order change still shows right.
+  const groups = [...(report?.groups ?? [])].sort((a, b) => Number(a.epicId === null) - Number(b.epicId === null) || (b.epicId ?? 0) - (a.epicId ?? 0));
   // One battery per Epic (D37). Search keeps an Epic whose name or stories match.
   const searchText = query.trim().toLowerCase().replace(/^#/, "");
   const epicMatches = (group: (typeof groups)[number]) => !!searchText && (group.title.toLowerCase().includes(searchText) || String(group.epicId ?? "") === searchText);

@@ -355,6 +355,21 @@
    cable from the reactor core into its Epic battery; the core's coils turn and its heart pulses brighter and
    faster as --reactor-level (0–1, project capacity) rises. All still under reduced motion. */
 /* Cables are drawn core → battery; a growing offset moves the pulses back along them, into the core. */
+/* Story Map work-card meta pills (assignee, deadline); status uses the shared StatusBadge. */
+@layer components {
+  .story-crate__pill {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    border-width: 1px;
+    border-radius: 9999px;
+    padding: 0.0625rem 0.5rem;
+    line-height: 1rem;
+  }
+}
+
 @keyframes story-power-flow {
   to {
     stroke-dashoffset: 20;

@@ -8,20 +8,23 @@
  * trapped, Up a level and Esc step up one level (Esc closes at the top), the X closes from any level, and focus returns to the battery it came
  * from. Closing shrinks the chest back into the battery it was opened from. Reduced motion: fades only.
  */
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeftIcon, ChevronRightIcon, ExternalLinkIcon, LockOpenIcon, XIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftIcon, CalendarIcon, CalendarPlusIcon, ChevronRightIcon, ExternalLinkIcon, LockOpenIcon, UserIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { buildStatusColorMap, getStatusColor } from "@/core/colors/status-colors";
 import { getTypeColor } from "@/core/colors/type-colors";
-import type { StoryBox } from "@/core/domain/story-map";
+import { byNewest, compareBoxes, type StoryBox } from "@/core/domain/story-map";
 import type { MemberTicketRef } from "@/core/domain/types";
 import { Flip, gsap, MOTION_OK, MOTION_REDUCED, useGSAP } from "@/core/motion/gsap";
 import { getWorkPackageUrl } from "@/core/openproject/openproject-links";
 import { useOpSettings } from "@/core/openproject/use-op-settings";
+import { useAppSelector } from "@/core/store/hooks";
 import { cn } from "@/core/utils";
 import { STORY_STATE_META } from "../story-states";
 import { StoryBattery } from "./story-battery";
-import { chargeColor, formatTargetDate, IncompleteMark, orderedSlots, percentLabel, slotFill } from "./story-parts";
+import { boxTypeLabel, chargeColor, formatCreatedDate, formatTargetDate, IncompleteMark, percentLabel, slotFill, TypeTag } from "./story-parts";
 
 export interface OpenCrate {
   box: StoryBox;
@@ -44,10 +47,13 @@ export interface ChestContext {
 
 type Transition = { kind: "open" } | { kind: "down"; origin: DOMRect } | { kind: "up"; focusId: number };
 
+const EMPTY_STATUSES: ReadonlySet<string> = new Set();
+
 const FILL_LABEL = { placed: "Done", qc: "In QC", outlined: "In work", empty: "Not started" } as const;
 
-function CrateCard({ ticket, assignee, url }: Readonly<{ ticket: MemberTicketRef; assignee: string; url: string }>) {
+function CrateCard({ ticket, assignee, createdAt, url }: Readonly<{ ticket: MemberTicketRef; assignee: string; createdAt: string | undefined; url: string }>) {
   const color = getTypeColor(ticket.type);
+  const created = formatCreatedDate(createdAt);
   const fill = slotFill(ticket);
   return (
     <a
@@ -61,7 +67,10 @@ function CrateCard({ ticket, assignee, url }: Readonly<{ ticket: MemberTicketRef
     >
       <span aria-hidden className="story-crate__card-tape absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} />
       <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span className="font-number text-foreground">#{ticket.id}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <TypeTag type={ticket.type} />
+          <span className="font-number text-foreground">#{ticket.id}</span>
+        </span>
         <span className="flex items-center gap-1.5">
           {ticket.overdue ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] text-white">Overdue</span> : null}
           <span className="rounded border px-1.5 py-0.5">{FILL_LABEL[fill]}</span>
@@ -70,13 +79,84 @@ function CrateCard({ ticket, assignee, url }: Readonly<{ ticket: MemberTicketRef
       <span className="story-crate__card-subject line-clamp-2 text-sm leading-snug" title={ticket.subject}>
         {ticket.subject || "(no subject)"}
       </span>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-        <span style={{ color }}>{ticket.type}</span>
-        <span>· {ticket.status}</span>
-        <span>· {assignee || <span className="italic text-amber-700 dark:text-amber-300">Unassigned</span>}</span>
-        <span className={cn("ml-auto", ticket.overdue && "text-red-600 dark:text-red-400")}>{ticket.deadline ? formatTargetDate(ticket.deadline) : "No deadline"}</span>
+      <span className="story-crate__card-meta flex flex-wrap items-center gap-1.5 text-[11px]">
+        <StatusBadge status={ticket.status} />
+        <span
+          className={cn(
+            "story-crate__pill story-crate__pill--assignee",
+            assignee ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300" : "border-amber-500/40 bg-amber-500/10 italic text-amber-700 dark:text-amber-300",
+          )}
+          title={assignee ? `Assignee: ${assignee}` : "No assignee"}
+        >
+          <UserIcon aria-hidden className="size-3 shrink-0" />
+          <span className="truncate">{assignee || "Unassigned"}</span>
+        </span>
+        {created ? (
+          <span className="story-crate__pill story-crate__pill--created border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300" title={`Created ${created}`}>
+            <CalendarPlusIcon aria-hidden className="size-3 shrink-0" />
+            <span className="sr-only">Created </span>
+            <span className="font-number">{created}</span>
+          </span>
+        ) : null}
+        <span
+          className={cn(
+            "story-crate__pill story-crate__pill--deadline ml-auto",
+            ticket.overdue
+              ? "border-red-500/50 bg-red-500/10 text-red-700 dark:text-red-300"
+              : ticket.deadline
+                ? "border-zinc-400/40 bg-muted text-foreground"
+                : "border-dashed border-zinc-400/60 text-muted-foreground",
+          )}
+          title={ticket.deadline ? `${ticket.overdue ? "Overdue, deadline" : "Deadline"} ${formatTargetDate(ticket.deadline)}` : "No deadline"}
+        >
+          <CalendarIcon aria-hidden className="size-3 shrink-0" />
+          <span className="font-number">{ticket.deadline ? formatTargetDate(ticket.deadline) : "No deadline"}</span>
+        </span>
       </span>
     </a>
+  );
+}
+
+/** Status chips over the work cards: none selected shows all, any selection shows the union of those statuses. */
+function StatusFilter({ tickets, selected, onChange }: Readonly<{ tickets: readonly MemberTicketRef[]; selected: ReadonlySet<string>; onChange: (next: Set<string>) => void }>) {
+  const statuses = useAppSelector((state) => state.common.statuses);
+  const colorMap = useMemo(() => buildStatusColorMap(statuses), [statuses]);
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ticket of tickets) map.set(ticket.status, (map.get(ticket.status) ?? 0) + 1);
+    return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [tickets]);
+  const toggle = (status: string) => {
+    const next = new Set(selected);
+    if (next.has(status)) next.delete(status);
+    else next.add(status);
+    onChange(next);
+  };
+  const chip = "story-crate__filter-chip inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  return (
+    <div className="story-crate__filter flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter work by status">
+      <button type="button" aria-pressed={selected.size === 0} onClick={() => onChange(new Set())} className={cn(chip, selected.size === 0 ? "border-foreground/40 bg-foreground text-background" : "text-muted-foreground hover:bg-muted")}>
+        All <span className="font-number opacity-80">{tickets.length}</span>
+      </button>
+      {counts.map(([status, count]) => {
+        const active = selected.has(status);
+        const color = getStatusColor(status, colorMap);
+        return (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={active}
+            onClick={() => toggle(status)}
+            className={cn(chip, active ? "font-medium" : "text-muted-foreground hover:bg-muted")}
+            style={active ? { color, borderColor: color, backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)` } : undefined}
+          >
+            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
+            {status} <span className="font-number opacity-80">{count}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -193,8 +273,13 @@ export function StoryCrateView({ crate, context, onClosed }: Readonly<{ crate: O
   const stepBack = () => (path.length > 0 ? goTo(path.length - 1) : requestClose());
 
   const meta = box ? STORY_STATE_META[box.state] : null;
-  const childCores = box ? box.childStoryIds.map((id) => context.boxById.get(id)).filter((child): child is StoryBox => !!child) : [];
-  const directWork = box ? orderedSlots(box.children) : [];
+  // Newest created first (D43). Sorted here as well as in computeStoryMap, so a report cached before an order change still shows right.
+  const childCores = box ? box.childStoryIds.map((id) => context.boxById.get(id)).filter((child): child is StoryBox => !!child).sort(compareBoxes) : [];
+  const directWork = box ? [...box.children].sort((a, b) => byNewest({ createdAt: box.created?.[a.id] ?? null, id: a.id }, { createdAt: box.created?.[b.id] ?? null, id: b.id })) : [];
+  // Status filter for the work cards, tied to the level it was set on so another level starts unfiltered.
+  const [statusFilter, setStatusFilter] = useState<{ levelKey: string; statuses: Set<string> }>({ levelKey: "", statuses: new Set() });
+  const selectedStatuses = statusFilter.levelKey === levelKey ? statusFilter.statuses : EMPTY_STATUSES;
+  const shownWork = selectedStatuses.size ? directWork.filter((ticket) => selectedStatuses.has(ticket.status)) : directWork;
 
   return (
     <Dialog open={crate !== null} onOpenChange={(open) => (open ? undefined : requestClose())}>
@@ -270,13 +355,14 @@ export function StoryCrateView({ crate, context, onClosed }: Readonly<{ crate: O
                       ) : (
                         <span>{box.title}</span>
                       )}
-                      {box.kind === "epic" ? <span className="rounded bg-muted px-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">Epic</span> : null}
+                      <TypeTag type={boxTypeLabel(box)} className="text-[11px]" />
                       {box.kind === "story" || (box.kind === "epic" && box.id > 0) ? <span className="font-number text-sm text-muted-foreground">#{box.id}</span> : null}
                     </DialogTitle>
                     <DialogDescription className="story-crate__description flex flex-wrap items-center gap-x-2 text-xs">
                       <span style={{ color: meta.color }}>{meta.label}</span>
                       {box.releaseStatus ? <span>· {box.releaseStatus}</span> : null}
                       <span className={cn(box.overdue && "text-red-600 dark:text-red-400")}>· target {formatTargetDate(box.targetDate)}</span>
+                      {formatCreatedDate(box.createdAt) ? <span>· created <span className="font-number">{formatCreatedDate(box.createdAt)}</span></span> : null}
                       {levels.length > 1 ? <span>· level {levels.length}</span> : null}
                     </DialogDescription>
                   </div>
@@ -343,15 +429,22 @@ export function StoryCrateView({ crate, context, onClosed }: Readonly<{ crate: O
                   ) : null}
                   {directWork.length > 0 ? (
                     <section className="story-crate__work flex flex-col gap-2" aria-label="Direct work">
-                      {childCores.length > 0 ? (
-                        <h3 className="text-xs text-muted-foreground">
-                          {box.kind === "epic" ? "Epic work" : "Direct work"} <span className="font-number">({directWork.length})</span>
-                        </h3>
-                      ) : null}
+                      <div className="story-crate__work-head flex flex-wrap items-center justify-between gap-2">
+                        {childCores.length > 0 ? (
+                          <h3 className="text-xs text-muted-foreground">
+                            {box.kind === "epic" ? "Epic work" : "Direct work"}{" "}
+                            <span className="font-number">({selectedStatuses.size ? `${shownWork.length} of ${directWork.length}` : directWork.length})</span>
+                          </h3>
+                        ) : (
+                          <span />
+                        )}
+                        {directWork.length > 1 ? <StatusFilter tickets={directWork} selected={selectedStatuses} onChange={(statuses) => setStatusFilter({ levelKey, statuses })} /> : null}
+                      </div>
+                      {shownWork.length === 0 ? <p className="story-crate__work-empty rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">No work in the selected statuses.</p> : null}
                       <ul className="story-crate__cards grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                        {directWork.map((ticket) => (
+                        {shownWork.map((ticket) => (
                           <li key={ticket.id} className="story-crate__item min-w-0">
-                            <CrateCard ticket={ticket} assignee={box.assignees[ticket.id] ?? ""} url={getWorkPackageUrl(settings?.instanceUrl, ticket.id)} />
+                            <CrateCard ticket={ticket} assignee={box.assignees[ticket.id] ?? ""} createdAt={box.created[ticket.id]} url={getWorkPackageUrl(settings?.instanceUrl, ticket.id)} />
                           </li>
                         ))}
                       </ul>

@@ -73,6 +73,10 @@ export interface StoryBox {
   storyTitles: Record<number, string>;
   /** Current assignee name by work id (empty = unassigned), for the crate's cards. */
   assignees: Record<number, string>;
+  /** When the Epic or story was created (ISO); null for "No Epic". */
+  createdAt: string | null;
+  /** When each work item was created (ISO), by work id, for the crate's cards. */
+  created: Record<number, string>;
   /** Parent User Story when it is loaded (null at the top, for Epic work, or when the parent link is part of a cycle). */
   parentStoryId: number | null;
   /** Direct child stories present in the same group, in section order (D28). */
@@ -290,10 +294,18 @@ function rollup(items: Iterable<WorkItem>): Rollup {
   return result;
 }
 
-const byOverdueThenId = (a: MemberTicketRef, b: MemberTicketRef) => Number(b.overdue) - Number(a.overdue) || a.id - b.id;
+/** Newest first by created date (ISO timestamps compare as text), then by id, newest first (D43). */
+export function byNewest(a: { createdAt: string | null; id: number }, b: { createdAt: string | null; id: number }): number {
+  const left = a.createdAt ?? "";
+  const right = b.createdAt ?? "";
+  if (left !== right) return left < right ? 1 : -1;
+  return b.id - a.id;
+}
+
+const newestWorkFirst = (a: WorkItem, b: WorkItem) => byNewest({ createdAt: a.wp.createdAt || null, id: a.wp.id }, { createdAt: b.wp.createdAt || null, id: b.wp.id });
 
 function buildBox(
-  base: Pick<StoryBox, "key" | "kind" | "id" | "title" | "releaseStatus" | "parentStoryId" | "inCycle">,
+  base: Pick<StoryBox, "key" | "kind" | "id" | "title" | "releaseStatus" | "parentStoryId" | "inCycle" | "createdAt">,
   ownTargetDate: string | null,
   subtree: Subtree,
   storyTitle: (id: number) => string,
@@ -308,12 +320,14 @@ function buildBox(
 
   const mix: StoryChildMix = { task: 0, bug: 0, feedback: 0 };
   const assignees: Record<number, string> = {};
+  const created: Record<number, string> = {};
   const workStory: Record<number, number> = {};
   const storyTitles: Record<number, string> = {};
   for (const item of eligible) {
     const type = toDevWorkType(item.wp.type);
     mix[type === "Task" ? "task" : type === "Bug" ? "bug" : "feedback"] += 1;
     assignees[item.wp.id] = item.wp.assignee === "Unassigned" ? "" : item.wp.assignee;
+    if (item.wp.createdAt) created[item.wp.id] = item.wp.createdAt;
     workStory[item.wp.id] = item.ownerId;
     storyTitles[item.ownerId] ??= item.ownerId === base.id ? base.title : storyTitle(item.ownerId);
   }
@@ -345,12 +359,13 @@ function buildBox(
     targetDate,
     overdue,
     finishedAt,
-    children: directItems.map((item) => item.ref).sort(byOverdueThenId),
+    children: [...directItems].sort(newestWorkFirst).map((item) => item.ref),
     direct: { done: directRollup.done, total: directRollup.total },
-    work: eligible.map((item) => item.ref).sort(byOverdueThenId),
+    work: [...eligible].sort(newestWorkFirst).map((item) => item.ref),
     workStory,
     storyTitles,
     assignees,
+    created,
     childStoryIds: [],
     childStoryCount: 0,
     descendantStoryCount: subtree.stories.size,
@@ -359,16 +374,9 @@ function buildBox(
   };
 }
 
-/** Needs attention first, then by target date (earliest first, undated last), then by id (D12). */
+/** Stories newest first by created date, then by id (D43, replacing D12's attention-then-target order). */
 export function compareBoxes(a: StoryBox, b: StoryBox): number {
-  const attention = Number(b.state === "attention") - Number(a.state === "attention");
-  if (attention !== 0) return attention;
-  if (a.targetDate !== b.targetDate) {
-    if (a.targetDate === null) return 1;
-    if (b.targetDate === null) return -1;
-    return a.targetDate < b.targetDate ? -1 : 1;
-  }
-  return a.id - b.id;
+  return byNewest(a, b);
 }
 
 /**
@@ -457,7 +465,7 @@ export function computeStoryMap(input: StoryMapInput): StoryMapReport {
   for (const wp of storyWps) {
     const subtree = collectSubtree(wp.id, work, childrenByParent, byId);
     const box = buildBox(
-      { key: `story-${wp.id}`, kind: "story", id: wp.id, title: wp.subject, releaseStatus: statusOf(wp) || null, parentStoryId: parentStoryOf(wp), inCycle: cycles.has(wp.id) },
+      { key: `story-${wp.id}`, kind: "story", id: wp.id, title: wp.subject, releaseStatus: statusOf(wp) || null, parentStoryId: parentStoryOf(wp), inCycle: cycles.has(wp.id), createdAt: wp.createdAt || null },
       wp.dueDate || wp.derivedDueDate || null,
       subtree,
       storyTitle,
@@ -501,7 +509,7 @@ export function computeStoryMap(input: StoryMapInput): StoryMapReport {
     const items = new Map([...work.values()].filter((item) => item.ownerId === wp.id).map((item) => [item.wp.id, item]));
     if (items.size === 0) continue;
     const box = buildBox(
-      { key: `epic-work-${wp.id}`, kind: "epicWork", id: wp.id, title: "Epic work (no story)", releaseStatus: null, parentStoryId: null, inCycle: false },
+      { key: `epic-work-${wp.id}`, kind: "epicWork", id: wp.id, title: "Epic work (no story)", releaseStatus: null, parentStoryId: null, inCycle: false, createdAt: wp.createdAt || null },
       null,
       { items, stories: new Set(), missingChildren: 0 },
       storyTitle,
@@ -550,6 +558,7 @@ export function computeStoryMap(input: StoryMapInput): StoryMapReport {
         releaseStatus: epicWp ? statusOf(epicWp) || null : null,
         parentStoryId: null,
         inCycle: false,
+        createdAt: epicWp?.createdAt || null,
       },
       epicWp ? epicWp.dueDate || epicWp.derivedDueDate || null : null,
       { items: groupItems.get(group.key) ?? new Map(), stories: new Set(group.boxes.filter((box) => box.kind === "story").map((box) => box.id)), missingChildren: group.missingChildren },

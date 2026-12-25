@@ -11,7 +11,7 @@ import { LockIcon, ZapIcon } from "lucide-react";
 import type { StoryBox } from "@/core/domain/story-map";
 import { cn } from "@/core/utils";
 import { STORY_STATE_META } from "../story-states";
-import { chargeColor, formatTargetDate, IncompleteMark, percentLabel } from "./story-parts";
+import { boxTypeLabel, chargeColor, formatCreatedDate, formatTargetDate, IncompleteMark, percentLabel, TypeTag } from "./story-parts";
 
 /** Charge segments drawn on a cell: one line every 20%. */
 const SEGMENTS = "repeating-linear-gradient(to top, transparent 0 calc(20% - 1.5px), rgb(0 0 0 / 0.28) calc(20% - 1.5px) 20%)";
@@ -41,6 +41,7 @@ export function StoryBattery({ box, onOpen, size = "lg", loading = false, matche
   const charging = box.state === "inProgress" || box.state === "attention";
   const idle = box.state === "notStarted" || box.state === "notBrokenDown";
   const isEpic = box.kind === "epic";
+  const created = formatCreatedDate(box.createdAt);
   const showId = box.kind === "story" || (isEpic && box.id > 0);
   const contents = [
     childStories ? `${childStories} ${isEpic ? "" : "child "}stor${childStories === 1 ? "y" : "ies"}` : null,
@@ -54,7 +55,7 @@ export function StoryBattery({ box, onOpen, size = "lg", loading = false, matche
       data-story-battery={box.id}
       onClick={(event) => onOpen(box, event.currentTarget)}
       aria-haspopup="dialog"
-      aria-label={`${isEpic ? "Epic " : ""}${showId ? `${box.title} #${box.id}` : box.title}: ${meta.label}, charged ${box.total ? `${percentText}, ${box.done} of ${box.total} work items done` : "N/A, no eligible work"}${contents.length ? `. Contains ${contents.join(" and ")}` : ""}. Unlock.`}
+      aria-label={`${box.title === boxTypeLabel(box) ? "" : `${boxTypeLabel(box)} `}${showId ? `${box.title} #${box.id}` : box.title}: ${meta.label}, charged ${box.total ? `${percentText}, ${box.done} of ${box.total} work items done` : "N/A, no eligible work"}${contents.length ? `. Contains ${contents.join(" and ")}` : ""}. Unlock.`}
       style={{ "--battery-color": meta.color } as CSSProperties}
       className={cn(
         "story-battery group relative flex min-w-0 flex-col items-center gap-2 rounded-xl border bg-card/80 text-center transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -105,11 +106,11 @@ export function StoryBattery({ box, onOpen, size = "lg", loading = false, matche
       </span>
 
       <span className="story-battery__label flex w-full min-w-0 flex-col items-center gap-0.5">
+        <TypeTag type={boxTypeLabel(box)} />
         <span className={cn("story-battery__title line-clamp-2 leading-snug", size === "lg" ? "text-sm" : "text-xs")} title={box.title}>
           {box.title}
         </span>
         <span className="story-battery__meta flex flex-wrap items-center justify-center gap-x-1.5 text-[11px] text-muted-foreground">
-          {isEpic ? <span className="rounded bg-muted px-1 text-[10px] uppercase tracking-wide">Epic</span> : null}
           {showId ? <span className="font-number">#{box.id}</span> : null}
           <span style={{ color: meta.color }}>{meta.label}</span>
           {tag ? <span className="rounded border border-dashed px-1 text-[10px]">{tag}</span> : null}
@@ -143,6 +144,11 @@ export function StoryBattery({ box, onOpen, size = "lg", loading = false, matche
           </span>
         ) : null}
         {size === "lg" ? <span className={cn("text-[10px] text-muted-foreground", box.overdue && "text-red-600 dark:text-red-400")}>{formatTargetDate(box.targetDate)}</span> : null}
+        {created ? (
+          <span className="story-battery__created text-[10px] text-muted-foreground" title={`Created ${created}`}>
+            Created <span className="font-number">{created}</span>
+          </span>
+        ) : null}
       </span>
     </button>
   );

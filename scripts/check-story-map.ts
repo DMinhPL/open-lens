@@ -168,7 +168,7 @@ function hasBox(report: StoryMapReport, key: string): boolean {
   assert.equal(payments.done, 1, "AC-11 roll-up done");
   assert.equal(payments.total, 4, "AC-11 roll-up total");
   assert.equal(payments.progressPercent, 25, "AC-11 roll-up percent");
-  assert.deepEqual(payments.boxes.map((item) => item.id), [106, 104, 101], "AC-12 attention first, then target date");
+  assert.deepEqual(payments.boxes.map((item) => item.id), [106, 104, 101], "AC-12 / D43 same created date: newest id first");
   assert.equal(box(report, "story-104").targetDate, "2026-07-01", "AC-12 target falls back to latest child due date");
 }
 
@@ -328,4 +328,40 @@ function hasBox(report: StoryMapReport, key: string): boolean {
   assert.equal(report.summary.work.progressPercent, Math.round((QC_PROGRESS_CREDIT / 3) * 100));
 }
 
-console.log("story map fixtures passed: counting, exclusions, states, release label, range inclusion, grouping, ordering, odd shapes, hierarchical roll-up (T03–T16), coverage, cycles, Epic batteries, project roll-up");
+// Created dates: every Epic, story and work item carries its own creation date; "No Epic" has none.
+{
+  const report = run([
+    wp(700, "Epic", "New", { createdAt: "2026-02-01T08:00:00Z" }),
+    wp(701, "User Story", "Specified", { parentId: 700, createdAt: "2026-02-03T08:00:00Z" }),
+    wp(702, "Task", "Open", { parentId: 701, createdAt: "2026-02-05T08:00:00Z" }),
+    wp(703, "User Story", "Specified", { createdAt: "2026-02-07T08:00:00Z" }),
+    wp(704, "Bug", "Open", { parentId: 703, createdAt: "2026-02-09T08:00:00Z" }),
+  ]);
+  const epic = report.groups.find((group) => group.key === "epic-700")!.epic;
+  assert.equal(epic.createdAt, "2026-02-01T08:00:00Z", "Epic created date");
+  assert.equal(box(report, "story-701").createdAt, "2026-02-03T08:00:00Z", "story created date");
+  assert.equal(box(report, "story-701").created[702], "2026-02-05T08:00:00Z", "work created date");
+  assert.equal(epic.created[702], "2026-02-05T08:00:00Z", "Epic roll-up carries work created dates");
+  assert.equal(report.groups.find((group) => group.key === "no-epic")!.epic.createdAt, null, "No Epic has no created date");
+}
+
+// D43: stories and work are ordered by created date, newest first, whatever their ids.
+{
+  const report = run([
+    wp(800, "Epic", "New"),
+    wp(801, "User Story", "Specified", { parentId: 800, createdAt: "2026-03-10T00:00:00Z" }),
+    wp(802, "User Story", "Specified", { parentId: 800, createdAt: "2026-03-01T00:00:00Z" }),
+    wp(803, "User Story", "Specified", { parentId: 800, createdAt: "2026-03-20T00:00:00Z" }),
+    wp(811, "Task", "Open", { parentId: 801, createdAt: "2026-03-11T00:00:00Z" }),
+    wp(812, "Bug", "Done", { parentId: 801, createdAt: "2026-03-15T00:00:00Z" }),
+    wp(813, "Feedback", "Open", { parentId: 801, createdAt: "2026-03-12T00:00:00Z" }),
+    wp(821, "Task", "Open", { parentId: 802 }),
+    wp(831, "Task", "Open", { parentId: 803 }),
+  ]);
+  const group = report.groups.find((item) => item.key === "epic-800")!;
+  assert.deepEqual(group.boxes.map((item) => item.id), [803, 801, 802], "D43 stories newest created first");
+  assert.deepEqual(group.epic.childStoryIds, [803, 801, 802], "D43 Epic unlocks into newest stories first");
+  assert.deepEqual(box(report, "story-801").children.map((item) => item.id), [812, 813, 811], "D43 work newest created first");
+}
+
+console.log("story map fixtures passed: counting, exclusions, states, release label, range inclusion, grouping, ordering, odd shapes, hierarchical roll-up (T03–T16), coverage, cycles, Epic batteries, project roll-up, created dates, newest-first ordering");
