@@ -20,6 +20,7 @@ export interface WorkPackage {
   projectId?: number; // extracted from OpenProject's `_links.project.href`
   parentId?: number; // extracted from OpenProject's `_links.parent.href`
   parentTitle?: string; // OpenProject's `_links.parent.title`
+  childIds?: number[]; // OpenProject's `_links.children` ids; absent when OpenProject sent no children link
   assignee: string;
   author: string;
   principals?: WorkPackagePrincipals;

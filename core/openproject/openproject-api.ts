@@ -115,6 +115,7 @@ interface RawOpenProjectWorkPackage {
     priority?: { title?: string };
     project?: { href?: string; title?: string };
     parent?: { href?: string; title?: string };
+    children?: { href?: string }[];
     assignee?: { title?: string; href?: string } | null;
     author?: { title?: string; href?: string } | null;
     responsible?: { title?: string; href?: string } | null;
@@ -203,6 +204,7 @@ export function mapWorkPackage(raw: RawOpenProjectWorkPackage): WorkPackage {
     projectId: idFromHref(raw._links.project?.href),
     parentId: idFromHref(raw._links.parent?.href),
     parentTitle: raw._links.parent?.title,
+    childIds: raw._links.children?.map((child) => idFromHref(child.href)).filter((id): id is number => id !== undefined),
     assignee: raw._links.assignee?.title ?? "Unassigned",
     author: raw._links.author?.title ?? "Unknown",
     principals: {

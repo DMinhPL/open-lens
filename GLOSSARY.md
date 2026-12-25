@@ -142,3 +142,26 @@ The summed, range-clipped residence time a Task or Bug spends in the Pending CFD
 **Remaining (Team breakdown)**: Open + Pending + Active tickets of any type for a member, current snapshot: everything not finished and not dropped, QC and acceptance included. Wider than Development workload, which counts Task/Bug in Open, Pending or In Progress only.
 
 **Unmapped status**: a status name in none of the shared mappings (CFD stages, Cancelled/Rejected, User Story list), even if OpenProject's catalog has it. Flow charts show such Task/Bug tickets in their own "Unmapped status" band, never Backlog. The Team breakdown still places them by OpenProject's closed flag (Done if closed, otherwise Active) and reports their count below the table; /workload keeps them out of its population and lists them as unmapped.
+
+# Story Map terms
+
+**Story Map**: a parking lot diagram of a project's User Stories (`/pm/stories`, Team menu; replaces the Hierarchy page). Stories are grouped by Epic ("No Epic" last; an Epic from another project is marked "outside this project") and drawn as energy batteries. The story's own status (Ready to Demo … Deployed Live) is a label and never changes the progress, even at 100%. Shown (*listed*): every unfinished story, plus Complete stories whose finish date (latest verified completion in the roll-up) is inside the selected range. Selecting a battery opens its **chest** (crate): a full-screen view of its child stories and direct work, each linking to OpenProject. Spec: specs/2026-12-25/story-map-parking-lot-diagram.
+
+**Story roll-up**: the unique Task, Bug and Feedback items directly under a story or under any of its descendant User Stories, at any depth, each work package counted once (sub-tasks under a Task do not count). *Eligible* work leaves out Cancelled and Rejected, which are reported as *cancelled*. Progress = (done (Developed, Done, Confirmed, Closed) + 80% × work in QC (Resolved and other QC statuses, current status only)) ÷ eligible, count-weighted; QC work still counts as not done in done/total and for Complete. Without QC work: children at 8/8, 4/6 and 3/6 give the parent 15/20 = 75%, not the average of their percentages. *Remaining* = eligible − done. With nothing eligible the progress is **N/A**. Epic rack roll-ups and project counts also use unique work packages, so a parent and its child stories are never counted twice.
+
+**Energy battery**: how the Story Map draws an Epic or a User Story: a battery cell charged from the bottom to its roll-up progress, coloured by charge level (red 0–24%, orange 25–49%, amber 50–74%, lime 75–99%, green 100%), with a bolt while in progress, a red blink when it needs attention, and its label (in the state colour) underneath. The page shows a **reactor core** holding the project's charge (the project roll-up: every Epic's unique work, with the QC credit), wired by power cables to one **Epic battery** per Epic; energy flows along each cable from its battery into the core while the battery holds any charge (above 0%; a 0% or N/A Epic's cable carries none), and the core pulses brighter and faster as it nears 100%. Each Epic battery is charged with the Epic's whole roll-up (each work package once). Selecting a battery **unlocks** it like a chest: an Epic brings out its top-level stories as story batteries plus its Epic work as package cards; a story brings out its child stories and direct work; any child battery can be unlocked in turn, at any depth, with a breadcrumb back up. A child story that finished before the range still appears inside its unfinished parent, marked "finished earlier". Search only hides Epic batteries (keeping those whose name or stories match, marked with the matches inside) and never changes a roll-up. There is no flat list view.
+
+**Incomplete roll-up**: a roll-up that cannot be trusted as complete: data still loading (… mark), or a child link (`_links.children`) points at a work package that was not loaded, e.g. another project or no access (! mark). Parent links that loop between stories are reported, and those stories are shown at the top level.
+
+**Work card fill**: in an unlocked chest each work item is labelled Done, In QC, In work or Not started; an overdue item carries a red Overdue tag.
+
+**Story battery states** (one per battery, from the roll-up, checked in this order):
+- **Not broken down**: no eligible work ("no work yet", or all Cancelled / Rejected); progress N/A.
+- **Needs attention**: work in the roll-up is overdue (the Overdue tickets rule), or the story's target date has passed and it is not complete.
+- **Complete**: every eligible work item in the roll-up is done (the battery is fully charged).
+- **In progress**: some work is done or has left Backlog, not all is done.
+- **Not started**: no work is done or past Backlog.
+
+**Story target date**: the story's due date, or the latest due date in its roll-up when the story has none.
+
+**Epic work**: Task, Bug or Feedback items whose parent is an Epic rather than a User Story. They count in the Epic battery and show as cards when the Epic is unlocked, but are not a story. Work with no parent is not on the Story Map.

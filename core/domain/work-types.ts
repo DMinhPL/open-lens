@@ -31,6 +31,20 @@ export function isDevWorkType(type: string | null | undefined): boolean {
   return toDevWorkType(type) !== null;
 }
 
+/** OpenProject type names for the planning levels above development work (Story Map). */
+export const USER_STORY_TYPE = "User Story";
+export const EPIC_TYPE = "Epic";
+
+/** True for a User Story (case and spaces ignored). */
+export function isUserStoryType(type: string | null | undefined): boolean {
+  return type?.trim().toLowerCase() === USER_STORY_TYPE.toLowerCase();
+}
+
+/** True for an Epic (case and spaces ignored). */
+export function isEpicType(type: string | null | undefined): boolean {
+  return type?.trim().toLowerCase() === EPIC_TYPE.toLowerCase();
+}
+
 /** Statuses (lower case) at which development is handed over: Bug → Resolved; Task and Feedback → Developed or Done. */
 export function devHandoffStatuses(type: string | null | undefined): readonly string[] {
   return toDevWorkType(type) === "Bug" ? ["resolved"] : ["developed", "done"];

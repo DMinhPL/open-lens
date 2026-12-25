@@ -259,6 +259,193 @@
   }
 }
 
+/* Story Map energy batteries (feature/pm/stories/components/story-battery.tsx). The fill charges in the
+   story's state colour (--battery-color); the charge bolt pulses while work is in progress and a story that
+   needs attention blinks red. Everything holds still under reduced motion. */
+@keyframes story-battery-bolt {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+}
+
+/* The fill rises from the bottom when it appears, and while charging light bands flow upward through it. */
+@keyframes story-battery-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes story-battery-flow {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: -48px;
+  }
+}
+
+@keyframes story-battery-alarm {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--battery-color) 60%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--battery-color) 0%, transparent);
+  }
+}
+
+@layer components {
+  .story-battery__bolt {
+    animation: story-battery-bolt 1.4s ease-in-out infinite;
+  }
+
+  .story-battery__fill {
+    transform-origin: bottom;
+    animation: story-battery-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .story-battery__fill--charging::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(
+      to top,
+      rgb(255 255 255 / 0) 0%,
+      rgb(255 255 255 / 0.5) 25%,
+      rgb(255 255 255 / 0) 50%,
+      rgb(0 0 0 / 0.16) 75%,
+      rgb(255 255 255 / 0) 100%
+    );
+    background-size: 100% 48px;
+    background-repeat: repeat-y;
+    mix-blend-mode: overlay;
+    animation: story-battery-flow 1.4s linear infinite;
+  }
+
+  .story-battery--attention .story-battery__body {
+    border-color: var(--battery-color);
+    animation: story-battery-alarm 1.6s ease-out infinite;
+  }
+
+  .story-battery--complete .story-battery__body {
+    border-color: var(--battery-color);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-battery__bolt,
+    .story-battery__fill,
+    .story-battery__fill--charging::after,
+    .story-battery--attention .story-battery__body {
+      animation: none;
+    }
+  }
+}
+
+/* Story Map power grid (feature/pm/stories/components/story-power-grid.tsx): energy pulses flow along each
+   cable from the reactor core into its Epic battery; the core's coils turn and its heart pulses brighter and
+   faster as --reactor-level (0–1, project capacity) rises. All still under reduced motion. */
+/* Cables are drawn core → battery; a growing offset moves the pulses back along them, into the core. */
+@keyframes story-power-flow {
+  to {
+    stroke-dashoffset: 20;
+  }
+}
+
+@keyframes story-reactor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes story-reactor-pulse {
+  0%,
+  100% {
+    transform: scale(0.94);
+    filter: brightness(calc(0.75 + 0.35 * var(--reactor-level)));
+  }
+  50% {
+    transform: scale(1);
+    filter: brightness(calc(1 + 0.6 * var(--reactor-level)));
+  }
+}
+
+@keyframes story-reactor-glow {
+  0%,
+  100% {
+    opacity: calc(0.35 + 0.3 * var(--reactor-level));
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: calc(0.55 + 0.45 * var(--reactor-level));
+    transform: scale(1.04);
+  }
+}
+
+@layer components {
+  .story-power-grid__flow {
+    stroke-dasharray: 3 17;
+    animation: story-power-flow 0.9s linear infinite;
+  }
+
+  .story-reactor__coils,
+  .story-reactor__ring,
+  .story-reactor__heart {
+    transform-origin: 100px 100px;
+  }
+
+  .story-reactor__coils {
+    animation: story-reactor-spin 40s linear infinite;
+  }
+
+  .story-reactor__ring {
+    animation: story-reactor-spin 16s linear infinite reverse;
+  }
+
+  .story-reactor__heart {
+    filter: drop-shadow(0 0 calc(2px + 6px * var(--reactor-level)) var(--reactor-glow));
+    animation: story-reactor-pulse var(--reactor-pulse) ease-in-out infinite;
+  }
+
+  .story-reactor__glow {
+    background: radial-gradient(
+      circle,
+      rgb(255 255 255 / 0.95) 0%,
+      var(--reactor-glow) 42%,
+      color-mix(in oklab, var(--reactor-glow) 35%, transparent) 72%,
+      transparent 100%
+    );
+    box-shadow:
+      0 0 calc(8px + 40px * var(--reactor-level)) calc(2px + 12px * var(--reactor-level)) color-mix(in oklab, var(--reactor-glow) 70%, transparent),
+      inset 0 0 12px rgb(255 255 255 / 0.5);
+    animation: story-reactor-glow var(--reactor-pulse) ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-power-grid__flow {
+      animation: none;
+      stroke-dasharray: none;
+      opacity: 0.6;
+    }
+
+    .story-reactor__coils,
+    .story-reactor__ring,
+    .story-reactor__heart,
+    .story-reactor__glow {
+      animation: none;
+    }
+  }
+}
+
 /* Workload page: animated agent network (feature/workload/components). */
 @keyframes agent-network-dash {
   to {
